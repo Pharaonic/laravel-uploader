@@ -514,3 +514,54 @@ test('the job checks the frame size again before running ffmpeg', function () {
 
     $this->assertSame(Upload::STATUS_FAILED, $upload->fresh()->status ?? null);
 });
+
+test('every video stream is checked against max_pixels', function () {
+    $this->requiresFfmpeg();
+
+    // A small first video stream (320×240) and a larger second one (640×480).
+    $path = $this->temporaryFile('two-streams.mkv', '');
+    $process = proc_open([
+        'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
+        '-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=5',
+        '-f', 'lavfi', '-i', 'testsrc=duration=1:size=640x480:rate=5',
+        '-map', '0', '-map', '1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $path,
+    ], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    $this->assertIsResource($process);
+    stream_get_contents($pipes[1]);
+    stream_get_contents($pipes[2]);
+    $this->assertSame(0, proc_close($process));
+
+    config(['pharaonic.uploader.max_pixels' => 320 * 240]);
+
+    $this->expectException(InvalidArgumentException::class);
+    $this->expectExceptionMessage('more than 76800 pixels');
+
+    Uploader::upload(new UploadedFile($path, 'two-streams.mkv', null, null, true), ['processing' => Video::make()->thumbnail()]);
+});
+
+test('a video frame size that cannot be read is rejected', function () {
+    $this->requiresFfmpeg();
+
+    $ffmpeg = new class extends Ffmpeg
+    {
+        public function probe(string $path): array
+        {
+            return ['format' => ['duration' => '1.0'], 'streams' => [['codec_type' => 'video', 'width' => 0, 'height' => 0]]];
+        }
+    };
+
+    $this->expectException(InvalidArgumentException::class);
+    $this->expectExceptionMessage('frame size cannot be read');
+
+    (new MediaProcessor($ffmpeg))->prepare(sampleVideo($this), Video::make()->thumbnail());
+});
+
+test('ffmpeg itself refuses frames over max_pixels', function () {
+    $file = sampleVideo($this);
+    config(['pharaonic.uploader.max_pixels' => 1000]);
+
+    $this->expectException(InvalidArgumentException::class);
+    $this->expectExceptionMessage('more than 1000 pixels');
+
+    (new Ffmpeg)->run((string) $file->getRealPath(), [], ['-frames:v', '1', '-f', 'image2', 'file:'.$this->temporaryFile('frame.jpg', '')]);
+});
