@@ -10,6 +10,8 @@
   - [Video & Audio](#video-and-audio)
   - [URLs & Visibility](#urls-and-visibility)
   - [The File Route](#file-route)
+- Advanced
+  - [AI Ready](#ai-ready)
 - API Reference
   - [Helpers, Facade & Model](#api-reference)
 - Examples

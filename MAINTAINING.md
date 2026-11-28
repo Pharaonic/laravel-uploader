@@ -46,6 +46,8 @@ Configuration keys (`pharaonic.uploader.*`), publish tags, and registered Blade,
 
 Fixes land on the oldest affected line and are ported to every later line and `develop`.
 
+From `10.x` the package ships Laravel Boost resources (`resources/boost/`: the guideline and the `uploader-development` skill), with `BoostResourcesTest`, the README `AI Ready` badge and the docs `ai-ready` section. They describe only public API, are the same on every line from `10.x`, and a change to them is ported like a fix. The lines below `10.x` have none, because Boost needs Laravel 10.
+
 ## Documentation
 
 https://pharaonic.dev/packages/laravel/uploader
