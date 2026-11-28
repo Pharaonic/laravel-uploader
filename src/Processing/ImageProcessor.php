@@ -230,18 +230,20 @@ class ImageProcessor
             return false;
         }
 
-        $functions = [
-            'jpg' => ['imagecreatefromjpeg', 'imagejpeg'],
-            'png' => ['imagecreatefrompng', 'imagepng'],
-            'gif' => ['imagecreatefromgif', 'imagegif'],
-            'webp' => ['imagecreatefromwebp', 'imagewebp'],
-            'bmp' => ['imagecreatefrombmp', 'imagebmp'],
-            'avif' => ['imagecreatefromavif', 'imageavif'],
+        // What the installed GD reads and writes, as gd_info() reports it.
+        $keys = [
+            'jpg' => ['JPEG Support', 'JPEG Support'],
+            'png' => ['PNG Support', 'PNG Support'],
+            'gif' => ['GIF Read Support', 'GIF Create Support'],
+            'webp' => ['WebP Support', 'WebP Support'],
+            'bmp' => ['BMP Support', 'BMP Support'],
+            'avif' => ['AVIF Support', 'AVIF Support'],
         ];
 
-        $function = $functions[$format][$read ? 0 : 1] ?? null;
+        $key = $keys[$format][$read ? 0 : 1] ?? null;
+        $info = gd_info();
 
-        return $function !== null && function_exists($function);
+        return $key !== null && ! empty($info[$key]);
     }
 
     private function temporary(): string
