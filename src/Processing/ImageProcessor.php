@@ -3,9 +3,21 @@
 namespace Pharaonic\Laravel\Uploader\Processing;
 
 use Illuminate\Support\Facades\Config;
-use Intervention\Image\Constraint;
-use Intervention\Image\Exception\NotSupportedException;
+use Intervention\Image\Drivers\Gd\Driver as GdDriver;
+use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
+use Intervention\Image\Encoders\AutoEncoder;
+use Intervention\Image\Encoders\AvifEncoder;
+use Intervention\Image\Encoders\BmpEncoder;
+use Intervention\Image\Encoders\GifEncoder;
+use Intervention\Image\Encoders\JpegEncoder;
+use Intervention\Image\Encoders\PngEncoder;
+use Intervention\Image\Encoders\WebpEncoder;
+use Intervention\Image\Exceptions\EncoderException;
+use Intervention\Image\Exceptions\NotSupportedException;
+use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\DriverInterface;
+use Intervention\Image\Interfaces\EncoderInterface;
 use InvalidArgumentException;
 use Pharaonic\Laravel\Uploader\Exceptions\ProcessingUnavailableException;
 use RuntimeException;
@@ -14,7 +26,9 @@ use RuntimeException;
  * Reads, edits and encodes images with Intervention Image.
  *
  * This is the one class whose code differs between the lines: Intervention
- * Image 2 on 6.x–12.x, 4 on 13.x.
+ * Image 2 on 6.x–12.x, 4 on 13.x. Intervention Image 4 applies the EXIF
+ * orientation while decoding and fills transparency with its configured
+ * background (white) when encoding JPEG.
  *
  * @internal
  */
@@ -267,39 +281,20 @@ class ImageProcessor
 
         $this->assertWritable($format);
 
-        $manager = $this->manager();
-        $image = $manager->make($path);
-
-        if ($source === 'jpg' && function_exists('exif_read_data')) {
-            $image->orientate();
-        }
+        $image = $this->manager()->decodePath($path);
 
         if ($options['resize'] !== null) {
-            $upscale = $options['resize']['upscale'];
+            $width = $options['resize']['max_width'];
+            $height = $options['resize']['max_height'];
 
-            $image->resize(
-                $options['resize']['max_width'],
-                $options['resize']['max_height'],
-                function (Constraint $constraint) use ($upscale) {
-                    $constraint->aspectRatio();
-
-                    if (! $upscale) {
-                        $constraint->upsize();
-                    }
-                }
-            );
-        }
-
-        if ($format === 'jpg' && $source !== 'jpg') {
-            // JPEG has no alpha channel: flatten onto white instead of black.
-            $image = $manager->canvas($image->width(), $image->height(), '#ffffff')->insert($image);
+            $options['resize']['upscale'] ? $image->scale($width, $height) : $image->scaleDown($width, $height);
         }
 
         $temporary = $this->temporary();
 
         try {
-            $image->save($temporary, $options['quality'] ?? 90, $format);
-        } catch (NotSupportedException $e) {
+            $image->encode($this->encoder($format, $options['quality'] ?? 90))->save($temporary);
+        } catch (NotSupportedException|EncoderException $e) {
             @unlink($temporary);
 
             throw ProcessingUnavailableException::unsupportedImage('the '.$format.' format');
@@ -316,79 +311,80 @@ class ImageProcessor
      */
     public function thumbnail(string $path, string $extension, array $thumbnail): array
     {
-        $image = $this->manager()->make($path);
-
-        if (in_array(strtolower($extension), ['jpg', 'jpeg'], true) && function_exists('exif_read_data')) {
-            $image->orientate();
-        }
+        $image = $this->manager()->decodePath($path);
 
         if ($thumbnail['ratio']) {
-            $image->resize(
-                $thumbnail['width'],
-                $thumbnail['width'] ? null : $thumbnail['height'],
-                fn (Constraint $constraint) => $constraint->aspectRatio()
-            );
+            $image->scale($thumbnail['width'], $thumbnail['width'] ? null : $thumbnail['height']);
         } else {
             $image->resize($thumbnail['width'], $thumbnail['height']);
         }
 
+        // The thumbnail keeps the format the original decoded as.
+        $encoded = $image->encode(new AutoEncoder(quality: 100));
         $temporary = $this->temporary();
 
         try {
-            $image->save($temporary, 100, $extension);
+            $encoded->save($temporary);
         } catch (\Throwable $e) {
             @unlink($temporary);
 
             throw $e;
         }
 
-        return ['path' => $temporary, 'mime' => (string) $image->mime()];
+        return ['path' => $temporary, 'mime' => (string) $encoded->mediaType()];
     }
 
     /**
-     * Create the image manager.
+     * Create the image manager for the driver Laravel's `images.default` names: imagick, otherwise GD.
      *
-     * Laravel 13 binds `image` to its own image manager, so the Intervention facade is not used.
+     * Laravel merges `images.default` from its own config from 13.21; before that the key is unset and GD is used.
      */
     protected function manager(): ImageManager
     {
-        $config = Config::get('image');
+        return new ImageManager($this->driver());
+    }
 
-        return new ImageManager(is_array($config) ? $config : []);
+    protected function driver(): DriverInterface
+    {
+        return Config::get('images.default') === 'imagick' ? new ImagickDriver : new GdDriver;
     }
 
     /**
-     * Determine whether the configured driver reads or writes a format.
+     * Determine whether the configured driver reads and writes a format.
      */
     protected function supports(string $format, bool $read): bool
     {
-        $config = Config::get('image');
-        $driver = is_array($config) && is_string($config['driver'] ?? null) ? $config['driver'] : 'gd';
-
-        if ($driver === 'imagick') {
-            return class_exists(\Imagick::class)
-                && \Imagick::queryFormats(strtoupper($format === 'jpg' ? 'jpeg' : $format)) !== [];
-        }
-
-        // Intervention Image 2's GD decoder cannot read AVIF, though GD may write it.
-        if (! function_exists('gd_info') || ($read && $format === 'avif')) {
-            return false;
-        }
-
-        // What the installed GD reads and writes, as gd_info() reports it.
-        $keys = [
-            'jpg' => ['JPEG Support', 'JPEG Support'],
-            'png' => ['PNG Support', 'PNG Support'],
-            'gif' => ['GIF Read Support', 'GIF Create Support'],
-            'webp' => ['WebP Support', 'WebP Support'],
-            'bmp' => ['BMP Support', 'BMP Support'],
-            'avif' => ['AVIF Support', 'AVIF Support'],
+        $formats = [
+            'jpg' => Format::JPEG,
+            'png' => Format::PNG,
+            'gif' => Format::GIF,
+            'webp' => Format::WEBP,
+            'bmp' => Format::BMP,
+            'avif' => Format::AVIF,
         ];
 
-        $key = $keys[$format][$read ? 0 : 1] ?? null;
-        $info = gd_info();
+        return isset($formats[$format]) && $this->driver()->supports($formats[$format]);
+    }
 
-        return $key !== null && ! empty($info[$key]);
+    /**
+     * The encoder of a format. Only JPEG, WebP and AVIF take a quality.
+     */
+    private function encoder(string $format, int $quality): EncoderInterface
+    {
+        switch ($format) {
+            case 'png':
+                return new PngEncoder;
+            case 'gif':
+                return new GifEncoder;
+            case 'bmp':
+                return new BmpEncoder;
+            case 'webp':
+                return new WebpEncoder(quality: $quality);
+            case 'avif':
+                return new AvifEncoder(quality: $quality);
+            default:
+                return new JpegEncoder(quality: $quality);
+        }
     }
 
     private function temporary(): string
