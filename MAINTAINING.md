@@ -14,7 +14,7 @@ Releases 1.x–3.x supported Laravel 6+, and 4.x supported Laravel 9+. The `N.x`
 
 ## Core library
 
-None. File sizes are formatted by `pharaonic/laravel-readable` (`readable_file_size()`), required at the same Laravel line. Thumbnails use `intervention/image` 4.x from `13.x` (13.1.0), whose PHP 8.3 floor only that line meets; `6.x`–`12.x` stay on 2.x, because 3.x needs PHP 8.1 and drops the Laravel facade. This is the one place where the lines' code differs: `CreateFile::uploadThumbnail()` and `imageManager()`, plus the thumbnail tests. On 4.x the driver follows Laravel's `images.default` (`imagick`, otherwise GD), the same setting Laravel's own image component uses.
+None. File sizes are formatted by `pharaonic/laravel-readable` (`readable_file_size()`), required at the same Laravel line. Thumbnails and image processing use `intervention/image` 4.x from `13.x` (13.1.0), whose PHP 8.3 floor only that line meets; `6.x`–`12.x` stay on 2.x, because 3.x needs PHP 8.1 and drops the Laravel facade. Every Intervention call lives in `Processing\ImageProcessor`, so that class and the driver-dependent image tests are the one place where the lines' code differs. On 4.x the driver follows Laravel's `images.default` (`imagick`, otherwise GD), the same setting Laravel's own image component uses. Video and audio processing run the optional FFmpeg and FFprobe binaries; there is no PHP dependency for them.
 
 ## Public API invariants
 
@@ -23,9 +23,11 @@ Configuration keys (`pharaonic.uploader.*`), publish tags, and registered Blade,
 - Global helpers `upload()` and `uploaded()`, declared only when a function with the same name does not exist.
 - The `Uploader` facade (`options()`, `route()`, `upload()`), bound as `pharaonic.uploader`.
 - The `Upload` model, its `uploads` table, its `thumbnail` relation, and its `url()`, `temporaryUrl()`, `info()`, `size()`, `visibility()`, `public()` and `private()` methods.
-- Upload options: `disk`, `path`, `visibility`, `thumbnail` (`width`, `height`, `ratio`).
+- Upload options: `disk`, `path`, `visibility`, `thumbnail` (`width`, `height`, `ratio`), `processing` (a `Processing\Image`, `Video` or `Audio`).
+- The `Processing\Image`, `Video` and `Audio` option classes (immutable; their `toArray()` shape is stored in `uploads.processing` and read back by `fromArray()`), `Jobs\ProcessUpload`, `Events\UploadProcessed` and `UploadProcessingFailed`, `Exceptions\ProcessingUnavailableException`, the `Upload::STATUS_*` values and the `original` relation. `Processing\Ffmpeg`, `ImageProcessor`, `MediaProcessor` and `Support\*` are `@internal`.
+- The `uploader:process` command (dry run unless `--apply`).
 - The route name `uploader.file` and URI `{uri}/{hash}` (default `/file/{hash}`). Stored content links to these URLs; never change them on an existing line.
-- The migration files `2021_02_01_000001_create_uploads_table.php` and `2026_10_28_000001_make_uploads_hash_unique.php` keep their names; schema changes always come as new migrations. Their classes stay named while `6.x`–`8.x` exist.
+- The migration files `2021_02_01_000001_create_uploads_table.php`, `2026_10_28_000001_make_uploads_hash_unique.php` and `2026_11_27_000001_add_processing_to_uploads_table.php` keep their names; schema changes always come as new migrations. Their classes stay named while `6.x`–`8.x` exist.
 - Publish tags: `pharaonic`, `laravel-uploader`, `pharaonic-config`, `uploader-config`, `pharaonic-migrations`, `uploader-migrations`.
 - Model traits live in `Concerns` (`HasUrls`, `HasVisibility`). The 4.x `Traits\*` names were removed in 6.0.0.
 - The deprecated `Pharaonic.uploader` key is applied from `config/Pharaonic/uploader.php` and kept in sync with `pharaonic.uploader`. It is removed only in the first line that supports PHP 8.6.
@@ -35,7 +37,10 @@ Configuration keys (`pharaonic.uploader.*`), publish tags, and registered Blade,
 - The file route has no middleware group: it must set no session or cookies. It sends `X-Content-Type-Options: nosniff` and serves only the types listed in `Support\Disposition` inline; everything else is an attachment.
 - Files on local disks are reachable by anyone holding the URL; the hash (67 random characters) is the only secret.
 - `providesTemporaryUrls()` exists from Laravel 9; older lines treat an `s3` driver as supporting temporary URLs.
-- Thumbnail tests need ext-gd and are skipped without it; CI installs it.
+- Thumbnail and image tests need ext-gd and are skipped without it; CI installs it.
+- Files are deleted only after the row's deletion commits, and files stored inside a transaction that rolls back are deleted. Laravel's after-commit support exists only from 8.19, so `Support\Transactions` keeps its own callbacks on every line through `TransactionCommitted` and `TransactionRolledBack`; the `ProcessUpload` job is dispatched the same way.
+- FFmpeg and FFprobe are optional. They run through `proc_open()` with argument arrays (no shell), the `file` protocol only and the `Processing\Ffmpeg::DEMUXERS` allowlist, so playlists and network inputs are refused. Media tests generate their fixtures with FFmpeg and are skipped without it; the missing-binary tests always run.
+- The test suite runs on SQLite by default. `UPLOADER_DB=mysql|mariadb|pgsql` with `UPLOADER_DB_HOST`, `_PORT`, `_DATABASE`, `_USERNAME` and `_PASSWORD` runs it on a server; those runs migrate afresh per test instead of wrapping it in a transaction, because after-commit callbacks only run on a real commit. CI installs FFmpeg on Ubuntu and runs the suite on MySQL 8.4, MariaDB 11 and PostgreSQL 16 in the `databases` job of `build.yml`, a package-specific addition to the template workflow; keep both when syncing the workflow from the template.
 
 ## Branch notes
 

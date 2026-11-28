@@ -18,6 +18,10 @@ Run `composer require {package.composer}` in your project's root directory, then
 
 The latest release requires {package.requiresText}. Thumbnails also need the GD or Imagick extension.
 
+## Does it need FFmpeg?
+
+Only for video and audio processing. Without it, every other upload works, and asking for video or audio processing throws a clear exception before anything is stored. Image processing uses GD or Imagick.
+
 ## Does it work with Amazon S3?
 
 Yes. Upload to any S3 disk, set each file's visibility, and private files get temporary URLs that expire after the minutes you configure.

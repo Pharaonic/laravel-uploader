@@ -9,4 +9,4 @@ buttons:
     icon: arrow-right
 ---
 
-Read the full documentation for installation, configuration, upload options, thumbnails, URLs and visibility, the file route, and the complete API reference.
+Read the full documentation for installation, configuration, upload options, thumbnails, image processing, video and audio processing, URLs and visibility, the file route, and the complete API reference.
