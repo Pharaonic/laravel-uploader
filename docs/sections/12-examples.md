@@ -108,3 +108,50 @@ foreach (glob(storage_path('app/reports/*.csv')) as $path) {
     unlink($path);
 }
 ```
+
+### 6. Course videos processed on the queue
+
+Store the lesson at once, then show it when the compressed version is ready.
+
+- ===Controller
+
+  ```php title="app/Http/Controllers/LessonController.php"
+  use Pharaonic\Laravel\Uploader\Processing\Video;
+
+  public function store(Request $request)
+  {
+      $request->validate(['video' => 'required|mimetypes:video/mp4,video/quicktime|max:512000']);
+
+      $upload = upload($request->file('video'), [
+          'path' => 'lessons',
+          'processing' => Video::make()->resize(maxWidth: 1280)->compress(crf: 26)->thumbnail(at: 5),
+      ]);
+
+      $lesson = Lesson::create(['title' => $request->input('title'), 'video' => $upload->hash]);
+
+      return redirect()->route('lessons.show', $lesson);
+  }
+  ```
+
+- ===Listener
+
+  ```php title="app/Listeners/PublishLesson.php"
+  use Pharaonic\Laravel\Uploader\Events\UploadProcessed;
+
+  public function handle(UploadProcessed $event): void
+  {
+      Lesson::where('video', $event->upload->hash)->update(['published' => true]);
+  }
+  ```
+
+- ===View
+
+  ```blade title="resources/views/lessons/show.blade.php"
+  @php($video = uploaded($lesson->video))
+
+  @if ($video->status === 'completed')
+      <video src="{{ $video->url }}" poster="{{ $video->thumbnail->url ?? '' }}" controls></video>
+  @else
+      <p>This lesson is being prepared.</p>
+  @endif
+  ```
