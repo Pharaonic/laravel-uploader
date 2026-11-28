@@ -1,11 +1,13 @@
 - Getting Started
   - [Overview](#overview)
   - [Installation](#installation)
-  - [Upgrading from 4.x](#upgrading)
+  - [Upgrading](#upgrading)
   - [Configuration](#configuration)
 - Usage
   - [Basic Usage](#basic-usage)
   - [Thumbnails](#thumbnails)
+  - [Image Processing](#image-processing)
+  - [Video & Audio](#video-and-audio)
   - [URLs & Visibility](#urls-and-visibility)
   - [The File Route](#file-route)
 - API Reference

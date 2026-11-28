@@ -27,10 +27,13 @@
     },
     "require": {
         "php": ">=8.0 <8.3",
+        "illuminate/bus": "^9.33",
+        "illuminate/console": "^9.33",
         "illuminate/contracts": "^9.33",
         "illuminate/database": "^9.33",
         "illuminate/filesystem": "^9.33",
         "illuminate/http": "^9.33",
+        "illuminate/queue": "^9.33",
         "illuminate/routing": "^9.33",
         "illuminate/support": "^9.33",
         "intervention/image": "^2.7",
@@ -44,6 +47,7 @@
         "phpunit/phpunit": "^9.6.33"
     },
     "suggest": {
+        "ext-exif": "Used to apply the EXIF orientation of JPEG photos when they are processed or get a thumbnail.",
         "ext-gd": "Required by Intervention Image to generate thumbnails, unless ext-imagick is configured.",
         "league/flysystem-aws-s3-v3": "Required to store uploads on S3 with visibility and temporary URLs."
     },
@@ -94,6 +98,7 @@
                 "ignore": {
                     "laravel/framework": "No fixed release within Laravel 9; the application chooses the framework release.",
                     "symfony/http-foundation": "No fixed release within Laravel 9; the application chooses the framework release.",
+                    "symfony/http-kernel": "No fixed release within Laravel 9; the application chooses the framework release.",
                     "symfony/mailer": "No fixed release within Laravel 9; the application chooses the framework release.",
                     "symfony/mime": "No fixed release within Laravel 9; the application chooses the framework release.",
                     "symfony/process": "No fixed release within Laravel 9; the application chooses the framework release.",
