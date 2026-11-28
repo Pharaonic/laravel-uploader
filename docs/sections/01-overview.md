@@ -6,7 +6,7 @@
 
 # Laravel Uploader
 
-Laravel Uploader stores uploaded files on any Laravel disk under a random hashed name and records each one in an `uploads` table. The `Upload` model gives you the right URL for the file, its readable size, an optional image thumbnail, and S3 visibility control, so a controller only needs one call to `upload()`.
+Laravel Uploader stores uploaded files on any Laravel disk under a random hashed name and records each one in an `uploads` table. The `Upload` model gives you the right URL for the file, its readable size, an optional image thumbnail, and S3 visibility control, so a controller only needs one call to `upload()`. Images can be resized, compressed and converted while they upload, and videos and audio transcoded with FFmpeg on your queue.
 
 :::features
 ### Any Disk {icon="folder"}
@@ -26,6 +26,15 @@ Local files use the package route, private S3 files get temporary URLs, and the 
 
 ### Safe Serving {icon="shield-check"}
 The file route sets no cookies, sends nosniff, and downloads types that could run script.
+
+### Image Processing {icon="pencil"}
+Resize, compress and convert images to WebP or JPEG while they upload, with an optional thumbnail.
+
+### Video and Audio {icon="automation"}
+Transcode, resize and mute videos or convert audio with FFmpeg, queued after the upload commits.
+
+### Safe Deletes {icon="database"}
+Files are deleted only once their deletion commits, and a rolled back upload leaves no file behind.
 :::
 
 :::info Quick Tip

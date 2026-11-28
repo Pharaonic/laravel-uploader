@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## 8.1.0 - Unreleased
+
+### Added
+
+- Image processing through the new `processing` upload option and `Processing\Image`: `resize()` (keeps the ratio, no upscaling unless asked), `compress()`, `convert()` to jpg, png, gif, webp or avif, `thumbnail()` / `withoutThumbnail()` and `preserveOriginal()`. A thumbnail is made only with `thumbnail()`, which uses the new `thumbnail` config size when given no size. JPEG EXIF orientation is applied, transparency becomes white in JPEG, and animated images are stored unchanged with the `skipped` status.
+- Video and audio processing with FFmpeg through `Processing\Video` (`thumbnail()`, `resize()`, `compress()`, `codec()`, `convert()`, `bitrate()`, `frameRate()`, `mute()`, `preserveOriginal()`, `synchronous()`) and `Processing\Audio` (`convert()`, `bitrate()`, `sampleRate()`, `channels()`, `preserveOriginal()`, `synchronous()`). FFmpeg and FFprobe are optional; asking for processing without them throws `Exceptions\ProcessingUnavailableException` before anything is stored.
+- The `Jobs\ProcessUpload` job, dispatched after the upload's transaction commits, with the `processing.connection`, `queue`, `tries`, `backoff`, `timeout` and `sync` config options.
+- The `status`, `processing`, `metadata` and `original_id` columns, through the new `2026_11_27_000001_add_processing_to_uploads_table.php` migration, the `Upload::STATUS_*` constants and the `original` relation.
+- The `UploadProcessed` and `UploadProcessingFailed` events.
+- The `uploader:process` command, which lists, or with `--apply` queues again, pending and failed uploads and those left `processing` by a worker that died.
+- The `thumbnail`, `max_pixels` and `ffmpeg` config options.
+
+### Changed
+
+- Behavior change from 8.0.x: deleting an upload deletes its file, and its thumbnail's, once the row is deleted and the transaction commits (`deleted` instead of `deleting`). A deletion that rolls back keeps the files.
+- Behavior change from 8.0.x: an upload stored inside a transaction that rolls back has its files deleted, and a record that cannot be saved leaves no file or thumbnail behind.
+- Behavior change from 8.0.x: an image with more pixels than `max_pixels` (50 megapixels) is rejected with `InvalidArgumentException` before it is decoded for a thumbnail, and so is an image whose size cannot be read (such an image used to fail later with Intervention's `NotReadableException`). Set it to `null` to disable the limit.
+- Thumbnails apply a JPEG's EXIF orientation when the `exif` extension is loaded.
+- The package requires `illuminate/bus`, `illuminate/console` and `illuminate/queue`.
+
 ## 8.0.0 - 2026-10-28
 
 `8.x` supports Laravel 8 on PHP 8.0 and 8.1.
