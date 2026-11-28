@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 10.2.0 - Unreleased
+
+### Added
+
+- Laravel Boost resources: a guideline and the `uploader-development` skill, so coding agents in applications that use Boost learn the package. The README, the package page and the docs show that the package is AI ready, with a new AI Ready section.
+
+### Changed
+
+- A new cover for the package page and the README.
+
 ## 10.1.0 - 2026-11-28
 
 ### Added
