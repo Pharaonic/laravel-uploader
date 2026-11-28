@@ -1,6 +1,6 @@
 ## Thumbnails
 
-Add a `thumbnail` option to store a resized copy of an image next to it. The thumbnail is an `Upload` of its own, linked through the `thumbnail` relation.
+Add a `thumbnail` option to store a resized copy of an image next to it, or use `thumbnail()` in [Image processing](#image-processing), which uses the configured size when given none. The thumbnail is an `Upload` of its own, linked through the `thumbnail` relation.
 
 ```php
 $upload = upload($request->file('photo'), [
@@ -29,13 +29,13 @@ $upload->thumbnail->name; // "photo-thumbnail.jpg" for photo.jpg
 ['width' => 50, 'height' => 50];     // 50 × 50
 ```
 
-A `thumbnail` option without `width` or `height` throws `InvalidArgumentException` before anything is stored.
+A `thumbnail` option without `width` or `height` throws `InvalidArgumentException` before anything is stored, and so does an image with more pixels than `max_pixels`. A JPEG's EXIF orientation is applied to the thumbnail when the `exif` extension is loaded.
 
 ### Which files get one
 
 Thumbnails are made for files with an `image/*` MIME type other than SVG. For any other file, including SVG, the option is ignored and the file is stored without a thumbnail. The image driver must be able to read the format: GD reads JPEG, PNG, GIF, WebP and BMP, and Imagick reads more.
 
-The thumbnail keeps the original's format. Its name is the original name with `-thumbnail` before its own `extension` (`photo.png` gives `photo-thumbnail.png`), and it uses the same `disk`, `path` and `visibility` options as the original. Deleting the original deletes it too.
+The thumbnail keeps the original's format. Its name is the original name with `-thumbnail` before its own `extension` (`photo.png` gives `photo-thumbnail.png`), and it uses the same `disk`, `path` and `visibility` options as the original. Deleting the original deletes it too, once the deletion commits.
 
 :::info Image driver
 Thumbnails are generated with Intervention Image 2, using GD by default. To use Imagick, publish Intervention's configuration with `php artisan vendor:publish --provider="Intervention\Image\ImageServiceProviderLaravelRecent"` and set `driver` to `imagick`.
