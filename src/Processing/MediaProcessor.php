@@ -88,7 +88,8 @@ class MediaProcessor
         $options->validate();
         $this->ffmpeg->assertAvailable();
 
-        $metadata = $this->metadata($this->probe((string) $file->getRealPath()));
+        $probe = $this->probe((string) $file->getRealPath());
+        $metadata = $this->metadata($probe);
         $extension = strtolower((string) $file->extension());
 
         if ($options instanceof Video) {
@@ -96,7 +97,7 @@ class MediaProcessor
                 throw new InvalidArgumentException('The file has no video stream.');
             }
 
-            $this->assertFramePixels($metadata);
+            $this->assertFramePixels($probe);
 
             if ($options->edits()) {
                 $this->videoPlan($options, $extension, $metadata);
@@ -283,10 +284,11 @@ class MediaProcessor
 
         $source = $temporary[] = $this->download($upload);
         // Probe the stored file again: the limit is checked on what FFmpeg will decode.
-        $metadata = $this->metadata($this->probe($source));
+        $probe = $this->probe($source);
+        $metadata = $this->metadata($probe);
 
         if ($options instanceof Video) {
-            $this->assertFramePixels($metadata);
+            $this->assertFramePixels($probe);
         }
         $output = null;
 
@@ -301,7 +303,7 @@ class MediaProcessor
 
             if ($thumbnail !== null) {
                 $image = $temporary[] = $this->temporary();
-                $frame = ['-frames:v', '1', '-vf', 'scale=\'min(iw,'.$this->thumbnailWidth($thumbnail['width']).')\':-2', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2', 'file:'.$image];
+                $frame = ['-map', '0:v:0', '-frames:v', '1', '-vf', 'scale=\'min(iw,'.$this->thumbnailWidth($thumbnail['width']).')\':-2', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2', 'file:'.$image];
 
                 $this->ffmpeg->run($source, $this->thumbnailSeek($thumbnail['at'], $metadata), $frame);
 
@@ -644,29 +646,37 @@ class MediaProcessor
     }
 
     /**
-     * Reject a video whose frames have more pixels than `max_pixels` allows, so
-     * FFmpeg never decodes them.
+     * Reject a video whose frames, in any of its video streams (cover art included),
+     * have more pixels than `max_pixels` allows, or whose frame size is unknown.
+     * FFmpeg itself also refuses such frames (see Ffmpeg::pixelLimit()).
      *
-     * @param  array<string, mixed>  $metadata
+     * @param  array{format: array<string, mixed>, streams: array<int, array<mixed>>}  $probe
      *
      * @throws InvalidArgumentException
      */
-    private function assertFramePixels(array $metadata): void
+    private function assertFramePixels(array $probe): void
     {
-        $max = Config::get('pharaonic.uploader.max_pixels');
-        $width = $metadata['width'] ?? null;
-        $height = $metadata['height'] ?? null;
+        $max = Ffmpeg::maxPixels();
 
-        if (! is_numeric($max) || (int) $max < 1) {
+        if ($max === null) {
             return;
         }
 
-        if (! is_int($width) || ! is_int($height)) {
-            throw new InvalidArgumentException('The video frame size cannot be read.');
-        }
+        foreach ($probe['streams'] as $stream) {
+            if (($stream['codec_type'] ?? null) !== 'video') {
+                continue;
+            }
 
-        if ($width * $height > (int) $max) {
-            throw new InvalidArgumentException('The video frames have more than '.(int) $max.' pixels.');
+            $width = $stream['width'] ?? null;
+            $height = $stream['height'] ?? null;
+
+            if (! is_int($width) || ! is_int($height) || $width < 1 || $height < 1) {
+                throw new InvalidArgumentException('The video frame size cannot be read.');
+            }
+
+            if ($width * $height > $max) {
+                throw new InvalidArgumentException('The video frames have more than '.$max.' pixels.');
+            }
         }
     }
 
