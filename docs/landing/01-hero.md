@@ -9,6 +9,8 @@ badges:
     color: purple
   - label: "{package.downloadsShort}+ downloads"
     color: blue
+  - label: AI Ready · Laravel Boost
+    color: violet
 eyebrow: "{package.name}"
 title: Upload once,
 highlight: serve it right
@@ -27,4 +29,4 @@ labels:
   copied: Copied!
 ---
 
-{package.name} stores every upload on the Laravel disk you choose, under an unguessable hashed name, and keeps a record of it in an `uploads` table. You get the right URL for each file, whether it lives on a local disk, a public disk, or a private S3 bucket, plus image thumbnails and visibility changes in one call.
+{package.name} stores every upload on the Laravel disk you choose, under an unguessable hashed name, and keeps a record of it in an `uploads` table. You get the right URL for each file, whether it lives on a local disk, a public disk, or a private S3 bucket, plus image thumbnails and visibility changes in one call. It is AI ready: `php artisan boost:install` teaches your coding agent the whole package through Laravel Boost.

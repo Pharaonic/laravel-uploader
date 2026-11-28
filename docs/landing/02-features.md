@@ -14,6 +14,9 @@ items:
   - icon: pencil
     title: Image Processing
     text: Resize, compress and convert images while they upload, with an optional thumbnail.
+  - icon: paper-clip
+    title: Thumbnails
+    text: A resized copy of each image, by width, height or both, linked as `$upload->thumbnail`.
   - icon: automation
     title: Video and Audio
     text: Transcode videos and audio with FFmpeg on your queue, with a status on every upload.
@@ -23,4 +26,10 @@ items:
   - icon: shield-check
     title: Safe File Route
     text: Local files stream without sessions or cookies, with `nosniff`, and risky types are sent as downloads.
+  - icon: database
+    title: Safe Deletes
+    text: Files are deleted only once their deletion commits, and an upload that rolls back leaves no file behind.
+  - icon: bot
+    title: AI Ready
+    text: "Ships a Laravel Boost guideline and an `uploader-development` skill, so `php artisan boost:install` teaches Claude Code, Cursor, Codex or Copilot the whole API."
 ---
