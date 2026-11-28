@@ -23,4 +23,7 @@ items:
   - icon: shield-check
     title: Safe File Route
     text: Local files stream without sessions or cookies, with `nosniff`, and risky types are sent as downloads.
+  - icon: bot
+    title: AI Ready
+    text: "Ships a Laravel Boost guideline and an `uploader-development` skill, so `php artisan boost:install` teaches Claude Code, Cursor, Codex or Copilot the whole API."
 ---
