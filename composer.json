@@ -27,10 +27,13 @@
     },
     "require": {
         "php": ">=8.0 <8.1",
+        "illuminate/bus": "^7.30",
+        "illuminate/console": "^7.30",
         "illuminate/contracts": "^7.30",
         "illuminate/database": "^7.30",
         "illuminate/filesystem": "^7.30",
         "illuminate/http": "^7.30",
+        "illuminate/queue": "^7.30",
         "illuminate/routing": "^7.30",
         "illuminate/support": "^7.30",
         "intervention/image": "^2.7",
@@ -44,6 +47,7 @@
         "phpunit/phpunit": "^9.6.33"
     },
     "suggest": {
+        "ext-exif": "Used to apply the EXIF orientation of JPEG photos when they are processed or get a thumbnail.",
         "ext-gd": "Required by Intervention Image to generate thumbnails, unless ext-imagick is configured.",
         "league/flysystem-aws-s3-v3": "Required to store uploads on S3 with visibility and temporary URLs."
     },
