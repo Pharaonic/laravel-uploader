@@ -11,6 +11,22 @@ return [
     'extensional' => true,
     'controller' => \Pharaonic\Laravel\Uploader\Http\Controllers\UploadController::class,
     'uri' => '/file',
+    'thumbnail' => ['width' => 400, 'height' => null, 'ratio' => true],
+    'max_pixels' => 50000000,
+    'ffmpeg' => [
+        'binary' => env('FFMPEG_BINARY', 'ffmpeg'),
+        'ffprobe' => env('FFPROBE_BINARY', 'ffprobe'),
+        'timeout' => 3600,
+        'threads' => 0,
+    ],
+    'processing' => [
+        'sync' => false,
+        'connection' => null,
+        'queue' => null,
+        'tries' => 3,
+        'backoff' => 60,
+        'timeout' => 3600,
+    ],
 ];
 ```
 
@@ -23,6 +39,14 @@ return [
 | `extensional` | `true` | Add the file extension to local file URLs (`/file/{hash}.pdf`). |
 | `controller` | `UploadController::class` | Invokable controller of the file route. |
 | `uri` | `/file` | URI prefix of the file route; the hash follows it. |
+| `thumbnail` | 400 px wide, with the ratio | Thumbnail size of `Image` processing without its own `thumbnail()` size, and the width of video thumbnails. |
+| `max_pixels` | `50000000` | Largest image or video frame (width × height) decoded for a thumbnail or processing; larger ones, and images whose size cannot be read, are rejected. `null` disables it. |
+| `ffmpeg.binary` / `ffmpeg.ffprobe` | `ffmpeg` / `ffprobe` | Names searched on `PATH`, or absolute paths. Needed only for video and audio processing. |
+| `ffmpeg.timeout` | `3600` | Seconds one FFmpeg or FFprobe command may run. |
+| `ffmpeg.threads` | `0` | FFmpeg threads; `0` lets FFmpeg decide. |
+| `processing.sync` | `false` | Process video and audio during the upload instead of on the queue. |
+| `processing.connection` / `processing.queue` | `null` | Queue connection and name of the `ProcessUpload` job; `null` uses the defaults. |
+| `processing.tries` / `processing.backoff` / `processing.timeout` | `3` / `60` / `3600` | Attempts, seconds between them, and seconds one attempt may run. |
 
 ### Where files are stored
 

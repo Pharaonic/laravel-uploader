@@ -36,6 +36,10 @@ test('it merges the configuration under the canonical key', function () {
         'extensional' => true,
         'controller' => UploadController::class,
         'uri' => '/file',
+        'thumbnail' => ['width' => 400, 'height' => null, 'ratio' => true],
+        'max_pixels' => 50000000,
+        'ffmpeg' => ['binary' => 'ffmpeg', 'ffprobe' => 'ffprobe', 'timeout' => 3600, 'threads' => 0],
+        'processing' => ['sync' => false, 'connection' => null, 'queue' => null, 'tries' => 3, 'backoff' => 60, 'timeout' => 3600],
     ]);
 });
 
@@ -85,7 +89,7 @@ test('the hash is unique', function () {
 })->throws(QueryException::class);
 
 test('the unique hash migration can be rolled back', function () {
-    $this->artisan('migrate:rollback', ['--step' => 1])->run();
+    $this->artisan('migrate:rollback', ['--step' => 2])->run();
 
     $attributes = ['hash' => 'same', 'name' => 'a.txt', 'path' => 'a.txt', 'size' => 1, 'extension' => 'txt', 'mime' => 'text/plain'];
     (new Upload($attributes))->save();

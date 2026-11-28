@@ -131,8 +131,16 @@ test('a thumbnail the image driver cannot read leaves nothing stored', function 
 
     $file = UploadedFile::fake()->create('scan.tiff', 1, 'image/tiff');
 
-    // The original is stored before the thumbnail fails, then removed.
-    expect(fn () => Uploader::upload($file, ['thumbnail' => ['width' => 10]]))->toThrow(NotReadableException::class);
+    // Its size cannot be read, so it is rejected before anything is stored.
+    expect(fn () => Uploader::upload($file, ['thumbnail' => ['width' => 10]]))->toThrow(InvalidArgumentException::class, 'cannot be read');
+
+    expect(Upload::query()->count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+
+    config(['pharaonic.uploader.max_pixels' => null]);
+
+    // Without the limit, the original is stored before the thumbnail fails, then removed.
+    expect(fn () => Uploader::upload(UploadedFile::fake()->create('scan.tiff', 1, 'image/tiff'), ['thumbnail' => ['width' => 10]]))->toThrow(NotReadableException::class);
 
     expect(Upload::query()->count())->toBe(0)
         ->and(Storage::disk('local')->allFiles())->toBe([]);
