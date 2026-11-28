@@ -505,3 +505,34 @@ test('the process command queues only stale processing uploads', function () {
         ->expectsOutput('No uploads to process.')
         ->assertExitCode(0);
 });
+
+test('a video with too many pixels per frame is rejected before storing', function () {
+    $file = sampleVideo($this);
+    config(['pharaonic.uploader.max_pixels' => 320 * 240 - 1]);
+
+    try {
+        Uploader::upload($file, ['processing' => Video::make()->thumbnail()]);
+        $this->fail('The video should be rejected.');
+    } catch (InvalidArgumentException $e) {
+        $this->assertStringContainsString('more than 76799 pixels', $e->getMessage());
+    }
+
+    $this->assertSame([], Storage::disk('local')->allFiles());
+    $this->assertSame(0, Upload::query()->count());
+});
+
+test('the job checks the frame size again before running ffmpeg', function () {
+    Queue::fake();
+
+    $upload = Uploader::upload(sampleVideo($this), ['processing' => Video::make()->compress(crf: 30)]);
+    config(['pharaonic.uploader.max_pixels' => 1000]);
+
+    try {
+        runProcessUpload($upload);
+        $this->fail('Processing should be refused.');
+    } catch (InvalidArgumentException $e) {
+        $this->assertStringContainsString('more than 1000 pixels', $e->getMessage());
+    }
+
+    $this->assertSame(Upload::STATUS_FAILED, $upload->fresh()->status ?? null);
+});
