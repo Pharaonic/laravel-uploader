@@ -41,7 +41,7 @@ Image::make()->resize(maxWidth: 4000, upscale: true);    // 4000 × 2000
 
 - **Nothing to re-encode** (`Image::make()`, or only `thumbnail()`): the original is stored as it is, with its thumbnail when asked. `status` stays `null`.
 - **Resized, compressed or converted**: the processed image is stored instead of the original, and `status` is `completed`. Re-encoding drops the image's EXIF data. The original is stored too only with `preserveOriginal()`.
-- **Animated** GIF, WebP or PNG: re-encoding would keep only the first frame, so the animation is stored unchanged, with a first-frame thumbnail, and `status` is `skipped` (`processing['reason']` is `animated`).
+- **Animated** GIF, WebP or PNG (read from the file's own blocks and chunks, so a static image is never taken for one): re-encoding would keep only the first frame, so the animation is stored unchanged, with a first-frame thumbnail, and `status` is `skipped` (`processing['reason']` is `animated`).
 
 The quality is only a hint to the encoder. JPEG, WebP and AVIF trade quality for size, PNG turns it into a compression level, and GIF ignores it. The output size is never guaranteed. Without `compress()`, a re-encoded image uses quality 90.
 
