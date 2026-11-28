@@ -55,15 +55,23 @@ class ImageProcessor
     }
 
     /**
-     * @throws InvalidArgumentException if the image has more pixels than `max_pixels` allows.
+     * Check the image size before it is decoded. With a limit set, an image whose
+     * size cannot be read is rejected too: the driver may still decode it.
+     *
+     * @throws InvalidArgumentException if the image has more pixels than `max_pixels` allows, or its size cannot be read.
      */
     public function assertPixels(string $path): void
     {
         $max = Config::get('pharaonic.uploader.max_pixels');
+
+        if (! is_numeric($max) || (int) $max < 1) {
+            return;
+        }
+
         $size = @getimagesize($path);
 
-        if (! is_numeric($max) || (int) $max < 1 || $size === false) {
-            return;
+        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+            throw new InvalidArgumentException('The image size cannot be read, so it cannot be checked against max_pixels.');
         }
 
         if ($size[0] * $size[1] > (int) $max) {

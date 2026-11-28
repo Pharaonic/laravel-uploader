@@ -250,6 +250,23 @@ class ImageProcessingTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_an_image_whose_size_cannot_be_read_is_rejected_before_storing(): void
+    {
+        $broken = fn () => new UploadedFile($this->temporaryFile('broken.png', "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0"), 'broken.png', null, null, true);
+
+        foreach ([['thumbnail' => ['width' => 10]], ['processing' => Image::make()->thumbnail()]] as $options) {
+            try {
+                Uploader::upload($broken(), $options);
+                $this->fail('The image should have been rejected.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('cannot be read', $e->getMessage());
+            }
+        }
+
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertSame(0, Upload::query()->count());
+    }
+
     public function test_an_unreadable_image_raises_and_stores_nothing(): void
     {
         $this->expectException(\Throwable::class);
