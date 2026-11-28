@@ -12,7 +12,7 @@ All notable changes to this project will be documented in this file.
 - The `status`, `processing`, `metadata` and `original_id` columns, through the new `2026_11_27_000001_add_processing_to_uploads_table.php` migration, the `Upload::STATUS_*` constants and the `original` relation.
 - The `UploadProcessed` and `UploadProcessingFailed` events.
 - The `uploader:process` command, which lists, or with `--apply` queues again, pending and failed uploads and those left `processing` by a worker that died.
-- The `thumbnail`, `max_pixels` and `ffmpeg` config options.
+- The `thumbnail`, `max_pixels` and `ffmpeg` config options. `max_pixels` also limits the frames of processed videos.
 
 ### Changed
 
