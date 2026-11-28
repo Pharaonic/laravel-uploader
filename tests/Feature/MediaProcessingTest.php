@@ -78,6 +78,39 @@ class MediaProcessingTest extends TestCase
         Storage::disk('local')->assertExists($upload->path);
     }
 
+    public function test_a_video_with_too_many_pixels_per_frame_is_rejected_before_storing(): void
+    {
+        $file = $this->video();
+        config(['pharaonic.uploader.max_pixels' => 320 * 240 - 1]);
+
+        try {
+            Uploader::upload($file, ['processing' => Video::make()->thumbnail()]);
+            $this->fail('The video should be rejected.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('more than 76799 pixels', $e->getMessage());
+        }
+
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertSame(0, Upload::query()->count());
+    }
+
+    public function test_the_job_checks_the_frame_size_again_before_running_ffmpeg(): void
+    {
+        Queue::fake();
+
+        $upload = Uploader::upload($this->video(), ['processing' => Video::make()->compress(crf: 30)]);
+        config(['pharaonic.uploader.max_pixels' => 1000]);
+
+        try {
+            $this->process($upload);
+            $this->fail('Processing should be refused.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('more than 1000 pixels', $e->getMessage());
+        }
+
+        $this->assertSame(Upload::STATUS_FAILED, $upload->fresh()->status ?? null);
+    }
+
     public function test_a_video_is_stored_pending_and_queued(): void
     {
         Queue::fake();

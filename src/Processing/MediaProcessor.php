@@ -98,6 +98,8 @@ class MediaProcessor
                 throw new InvalidArgumentException('The file has no video stream.');
             }
 
+            $this->assertFramePixels($metadata);
+
             if ($options->edits()) {
                 $this->videoPlan($options, $extension, $metadata);
             }
@@ -131,7 +133,8 @@ class MediaProcessor
      *
      * Retries are safe: a completed or deleted upload is left alone, and the original
      * stays the stored file until the result is complete. On a failure that will be
-     * retried the upload goes back to `pending`; on the last one it becomes `failed`.
+     * retried the upload goes back to `pending`; on the last one, or on invalid input,
+     * it becomes `failed`.
      *
      * @throws Throwable when processing fails.
      */
@@ -156,7 +159,8 @@ class MediaProcessor
         } catch (Throwable $e) {
             $this->discard($upload->disk, $created);
 
-            if ($lastAttempt) {
+            // Invalid input (such as frames over max_pixels) fails at once: a retry cannot fix it.
+            if ($lastAttempt || $e instanceof InvalidArgumentException) {
                 $this->fail($id, $e);
             } else {
                 Upload::query()->whereKey($id)->where('status', Upload::STATUS_PROCESSING)->update(['status' => Upload::STATUS_PENDING]);
@@ -280,7 +284,12 @@ class MediaProcessor
         $this->ffmpeg->assertAvailable();
 
         $source = $temporary[] = $this->download($upload);
-        $metadata = is_array($upload->metadata) ? $upload->metadata : $this->metadata($this->probe($source));
+        // Probe the stored file again: the limit is checked on what FFmpeg will decode.
+        $metadata = $this->metadata($this->probe($source));
+
+        if ($options instanceof Video) {
+            $this->assertFramePixels($metadata);
+        }
         $output = null;
 
         if ($options instanceof Video) {
@@ -634,6 +643,33 @@ class MediaProcessor
         }
 
         return ['-ss', number_format($time, 3, '.', '')];
+    }
+
+    /**
+     * Reject a video whose frames have more pixels than `max_pixels` allows, so
+     * FFmpeg never decodes them.
+     *
+     * @param  array<string, mixed>  $metadata
+     *
+     * @throws InvalidArgumentException
+     */
+    private function assertFramePixels(array $metadata): void
+    {
+        $max = Config::get('pharaonic.uploader.max_pixels');
+        $width = $metadata['width'] ?? null;
+        $height = $metadata['height'] ?? null;
+
+        if (! is_numeric($max) || (int) $max < 1) {
+            return;
+        }
+
+        if (! is_int($width) || ! is_int($height)) {
+            throw new InvalidArgumentException('The video frame size cannot be read.');
+        }
+
+        if ($width * $height > (int) $max) {
+            throw new InvalidArgumentException('The video frames have more than '.(int) $max.' pixels.');
+        }
     }
 
     private function thumbnailWidth(?int $width): int
