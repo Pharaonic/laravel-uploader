@@ -216,7 +216,7 @@ test('the processing option must be an options object', function () {
 test('a format the driver cannot write raises before storing', function () {
     $this->requiresGd();
 
-    if (function_exists('imageavif')) {
+    if (! empty(gd_info()['AVIF Support'])) {
         $this->markTestSkipped('This GD build writes AVIF.');
     }
 
@@ -231,6 +231,8 @@ test('a format the driver cannot write raises before storing', function () {
 });
 
 test('an image whose size cannot be read is rejected before storing', function () {
+    $this->requiresGd();
+
     $broken = fn () => new UploadedFile($this->temporaryFile('broken.png', "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0"), 'broken.png', null, null, true);
 
     foreach ([['thumbnail' => ['width' => 10]], ['processing' => Image::make()->thumbnail()]] as $options) {
