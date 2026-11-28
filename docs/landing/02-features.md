@@ -11,12 +11,12 @@ items:
   - icon: lock
     title: Hashed File Names
     text: Every file gets a random 67-character hash, so its name and URL cannot be guessed.
-  - icon: paper-clip
-    title: Image Thumbnails
-    text: Generate a resized thumbnail with a width, a height, or both, keeping the aspect ratio when you ask.
-  - icon: eye
-    title: Visibility Control
-    text: Switch an S3 file between `public()` and `private()` and the stored object follows on `save()`.
+  - icon: pencil
+    title: Image Processing
+    text: Resize, compress and convert images while they upload, with an optional thumbnail.
+  - icon: automation
+    title: Video and Audio
+    text: Transcode videos and audio with FFmpeg on your queue, with a status on every upload.
   - icon: globe
     title: The Right URL
     text: "`$upload->url` returns a route for local files, a temporary URL for private S3 files, and the disk URL otherwise."
