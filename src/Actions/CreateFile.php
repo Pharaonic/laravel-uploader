@@ -2,18 +2,24 @@
 
 namespace Pharaonic\Laravel\Uploader\Actions;
 
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Intervention\Image\Drivers\Gd\Driver as GdDriver;
-use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
-use Intervention\Image\Encoders\AutoEncoder;
-use Intervention\Image\ImageManager;
 use InvalidArgumentException;
+use Pharaonic\Laravel\Uploader\Exceptions\ProcessingUnavailableException;
 use Pharaonic\Laravel\Uploader\Facades\Uploader;
+use Pharaonic\Laravel\Uploader\Jobs\ProcessUpload;
 use Pharaonic\Laravel\Uploader\Models\Upload;
-use RuntimeException;
+use Pharaonic\Laravel\Uploader\Processing\Audio;
+use Pharaonic\Laravel\Uploader\Processing\Image;
+use Pharaonic\Laravel\Uploader\Processing\ImageProcessor;
+use Pharaonic\Laravel\Uploader\Processing\MediaProcessor;
+use Pharaonic\Laravel\Uploader\Processing\Video;
+use Pharaonic\Laravel\Uploader\Support\Resolve;
+use Pharaonic\Laravel\Uploader\Support\Transactions;
+use ReflectionClass;
 use Throwable;
 
 class CreateFile
@@ -24,12 +30,54 @@ class CreateFile
      * @param  array<mixed>  $options
      * @return Upload
      *
-     * @throws InvalidArgumentException if a thumbnail is requested without a width or height.
+     * @throws InvalidArgumentException if an option is invalid or does not fit the file.
+     * @throws ProcessingUnavailableException if requested processing cannot run here.
      */
     public function handle(UploadedFile $file, array $options = [])
     {
         $mime = (string) $file->getMimeType();
+        $processing = $this->processingOptions($options, $mime);
+        unset($options['processing']);
+
+        if ($processing instanceof Image) {
+            return $this->handleImage($file, $mime, $processing, $options);
+        }
+
+        if ($processing !== null && $processing->processes()) {
+            return $this->handleMedia($file, $mime, $processing, $options);
+        }
+
+        return $this->store($file, $mime, $options);
+    }
+
+    /**
+     * Generate a hash no upload has yet.
+     */
+    public static function newHash(): string
+    {
+        do {
+            $hash = Str::random(67);
+        } while (Upload::query()->where('hash', $hash)->exists());
+
+        return $hash;
+    }
+
+    /**
+     * Store the file and its record, with its thumbnail when the `thumbnail` option asks for one.
+     *
+     * The stored files are deleted again if the record cannot be saved, or if the
+     * transaction the upload ran in rolls back.
+     *
+     * @param  array<mixed>  $options
+     * @param  array<string, mixed>  $attributes  Extra attributes of the record.
+     */
+    protected function store(UploadedFile $file, string $mime, array $options, array $attributes = []): Upload
+    {
         $thumbnail = $this->wantsThumbnail($mime, $options) ? $this->thumbnailOptions($options) : null;
+
+        if ($thumbnail !== null) {
+            (new ImageProcessor)->assertPixels((string) $file->getRealPath());
+        }
 
         $disk = $this->disk($options);
         $visibility = $this->visibility($disk, $options);
@@ -66,9 +114,179 @@ class CreateFile
             'mime' => $mime,
             'size' => $file->getSize(),
         ]);
-        $upload->save();
+        $upload->forceFill($attributes);
+
+        try {
+            $upload->save();
+        } catch (Throwable $e) {
+            Storage::disk($disk)->delete($path.$name);
+            $thumbnail?->delete();
+
+            throw $e;
+        }
+
+        $this->transactions()->afterRollback(
+            $upload->getConnection(),
+            fn () => Storage::disk($disk)->delete($path.$name)
+        );
 
         return $upload;
+    }
+
+    /**
+     * Upload an image with Image processing: re-encode it and make its thumbnail when asked.
+     *
+     * @param  array<mixed>  $options
+     */
+    protected function handleImage(UploadedFile $file, string $mime, Image $image, array $options): Upload
+    {
+        $data = $image->toArray();
+        $processor = new ImageProcessor;
+
+        if (! $processor->readable($mime)) {
+            if ($image->edits() || $data['thumbnail'] !== false) {
+                throw ProcessingUnavailableException::unsupportedImage('['.$mime.'] files');
+            }
+
+            return $this->store($file, $mime, $options);
+        }
+
+        $path = (string) $file->getRealPath();
+        $processor->assertPixels($path);
+
+        $thumbnail = $data['thumbnail'] === false ? null : ($data['thumbnail'] ?? $this->defaultThumbnail());
+        $withThumbnail = $thumbnail === null ? $options : ['thumbnail' => $thumbnail] + $options;
+        $processing = ['type' => 'image', 'options' => $data, 'error' => null];
+
+        if (! $image->edits()) {
+            return $this->store($file, $mime, $withThumbnail, ['metadata' => $this->imageMetadata($path, false)]);
+        }
+
+        if ($processor->animated($path, $mime)) {
+            // Re-encoding would keep only the first frame: store the animation as it is.
+            return $this->store($file, $mime, $withThumbnail, [
+                'status' => Upload::STATUS_SKIPPED,
+                'processing' => $processing + ['reason' => 'animated'],
+                'metadata' => $this->imageMetadata($path, true),
+            ]);
+        }
+
+        $edited = $processor->edit($path, $mime, $data);
+
+        try {
+            $name = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'.'.$edited['extension'];
+            $editedFile = new UploadedFile($edited['path'], $name, null, null, true);
+
+            $original = $data['preserve_original'] ? $this->store($file, $mime, $options) : null;
+
+            try {
+                return $this->store($editedFile, (string) $editedFile->getMimeType(), $withThumbnail, [
+                    'original_id' => $original?->id,
+                    'status' => Upload::STATUS_COMPLETED,
+                    'processing' => $processing,
+                    'metadata' => $this->imageMetadata($edited['path'], false),
+                ]);
+            } catch (Throwable $e) {
+                $original?->delete();
+
+                throw $e;
+            }
+        } finally {
+            @unlink($edited['path']);
+        }
+    }
+
+    /**
+     * Upload a video or audio file for FFmpeg processing: probe it, store the
+     * original as `pending`, then process it on the queue once the transaction
+     * commits, or right away when synchronous.
+     *
+     * @param  array<mixed>  $options
+     */
+    protected function handleMedia(UploadedFile $file, string $mime, Video|Audio $media, array $options): Upload
+    {
+        $processor = Resolve::make(MediaProcessor::class);
+        $metadata = $processor->prepare($file, $media);
+
+        $processing = [
+            'type' => $media instanceof Video ? 'video' : 'audio',
+            'options' => $media->toArray(),
+            'error' => null,
+        ];
+
+        if (is_string($options['path'] ?? null) && $options['path'] !== '') {
+            // The thumbnail made on the queue goes under the same `path` option.
+            $processing['path'] = $options['path'];
+        }
+
+        $upload = $this->store($file, $mime, $options, [
+            'status' => Upload::STATUS_PENDING,
+            'processing' => $processing,
+            'metadata' => $metadata,
+        ]);
+
+        if ($processor->synchronous($media)) {
+            try {
+                $processor->process($upload->id);
+            } catch (Throwable $e) {
+                // The caller never receives this upload: do not leave it behind.
+                $upload->delete();
+
+                throw $e;
+            }
+
+            return $upload->refresh();
+        }
+
+        $id = $upload->id;
+
+        $this->transactions()->afterCommit($upload->getConnection(), function () use ($id, $processor) {
+            try {
+                Resolve::make(Dispatcher::class)->dispatch(new ProcessUpload($id));
+            } catch (Throwable $e) {
+                $processor->fail($id, $e);
+                $processor->report($e);
+            }
+        });
+
+        return $upload;
+    }
+
+    /**
+     * Get the processing options, checked against the file type.
+     *
+     * @param  array<mixed>  $options
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function processingOptions(array $options, string $mime): Image|Video|Audio|null
+    {
+        $processing = $options['processing'] ?? null;
+
+        if ($processing === null) {
+            return null;
+        }
+
+        if (! $processing instanceof Image && ! $processing instanceof Video && ! $processing instanceof Audio) {
+            throw new InvalidArgumentException('The processing option must be an Image, Video or Audio instance.');
+        }
+
+        if (isset($options['thumbnail'])) {
+            throw new InvalidArgumentException('Use either the thumbnail option or processing options, not both.');
+        }
+
+        $type = strtok($mime, '/');
+        $fits = $processing instanceof Image
+            ? $type === 'image'
+            : ($processing instanceof Video ? $type === 'video' : in_array($type, ['audio', 'video'], true));
+
+        if (! $fits) {
+            throw new InvalidArgumentException(
+                (new ReflectionClass($processing))->getShortName().' processing does not apply to a ['.$mime.'] file.'
+            );
+        }
+
+        return $processing;
     }
 
     /**
@@ -181,43 +399,53 @@ class CreateFile
      */
     protected function uploadThumbnail(UploadedFile $file, array $thumbnail, array $options = [])
     {
-        $image = $this->imageManager()->decodePath($file->getRealPath());
-
-        if ($thumbnail['ratio']) {
-            $image->scale($thumbnail['width'], $thumbnail['width'] ? null : $thumbnail['height']);
-        } else {
-            $image->resize($thumbnail['width'], $thumbnail['height']);
-        }
-
-        // The thumbnail keeps the format the original decoded as.
-        $encoded = $image->encode(new AutoEncoder(quality: 100));
-
-        $temporary = tempnam(sys_get_temp_dir(), 'pharaonic-thumb-');
-
-        if ($temporary === false) {
-            throw new RuntimeException('Unable to create a temporary thumbnail file.');
-        }
+        $image = (new ImageProcessor)->thumbnail((string) $file->getRealPath(), (string) $file->extension(), $thumbnail);
 
         try {
-            $encoded->save($temporary);
-
             $name = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'-thumbnail.'.$file->extension();
 
-            return $this->handle(new UploadedFile($temporary, $name, $encoded->mediaType()), $options);
+            return $this->handle(new UploadedFile($image['path'], $name, $image['mime']), $options);
         } finally {
-            @unlink($temporary);
+            @unlink($image['path']);
         }
     }
 
     /**
-     * Create the image manager for the driver Laravel's `images.default` names: imagick, otherwise GD.
+     * The thumbnail size from the `thumbnail` config option.
      *
-     * Laravel merges `images.default` from its own config from 13.21; before that the key is unset and GD is used.
+     * @return array{width: int|null, height: int|null, ratio: bool}
      */
-    protected function imageManager(): ImageManager
+    protected function defaultThumbnail(): array
     {
-        $driver = Config::get('images.default') === 'imagick' ? ImagickDriver::class : GdDriver::class;
+        $config = Config::get('pharaonic.uploader.thumbnail');
+        $config = is_array($config) ? $config : [];
 
-        return new ImageManager($driver);
+        $width = is_numeric($config['width'] ?? null) ? (int) $config['width'] : null;
+        $height = is_numeric($config['height'] ?? null) ? (int) $config['height'] : null;
+
+        return [
+            'width' => $width === null && $height === null ? 400 : $width,
+            'height' => $height,
+            'ratio' => (bool) ($config['ratio'] ?? true),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function imageMetadata(string $path, bool $animated): array
+    {
+        $size = @getimagesize($path);
+
+        return array_filter([
+            'width' => $size !== false ? $size[0] : null,
+            'height' => $size !== false ? $size[1] : null,
+            'animated' => $animated ?: null,
+        ], fn ($value) => $value !== null);
+    }
+
+    private function transactions(): Transactions
+    {
+        return Resolve::make(Transactions::class);
     }
 }
