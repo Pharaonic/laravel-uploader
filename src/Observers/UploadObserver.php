@@ -21,11 +21,11 @@ class UploadObserver
     }
 
     /**
-     * Handle the Upload "deleting" event.
+     * Handle the Upload "deleted" event: the file goes only once the row is gone.
      *
      * @return void
      */
-    public function deleting(Upload $upload)
+    public function deleted(Upload $upload)
     {
         (new DeleteFile)->handle($upload);
     }
