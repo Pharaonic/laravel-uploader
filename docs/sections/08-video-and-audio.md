@@ -65,6 +65,8 @@ upload($request->file('episode'), [
 ]);
 ```
 
+A video whose frames have more pixels than `max_pixels` (default 50 megapixels) throws `InvalidArgumentException` before it is stored, and the job checks it again before running FFmpeg; such an upload fails at once instead of being retried.
+
 `Video` applies only to `video/*` files and `Audio` to `audio/*` and `video/*` files. A file without a video (or audio) stream, or one FFprobe cannot read, throws `InvalidArgumentException` before it is stored.
 
 ### Status
