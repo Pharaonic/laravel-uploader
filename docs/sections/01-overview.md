@@ -20,9 +20,6 @@ Store on local, public, S3 or any disk you configure, by default or per upload.
 ### Hashed Names {icon="lock"}
 Each file gets a random 67-character hash that names it on the disk and in its URL.
 
-### Thumbnails {icon="paper-clip"}
-Resize images to a thumbnail by width, height, or both, with or without the aspect ratio.
-
 ### Visibility {icon="eye"}
 Make an S3 file public or private and the stored object changes when you save the model.
 
@@ -32,8 +29,8 @@ Local files use the package route, private S3 files get temporary URLs, and the 
 ### Safe Serving {icon="shield-check"}
 The file route sets no cookies, sends nosniff, and downloads types that could run script.
 
-### Image Processing {icon="pencil"}
-Resize, compress and convert images to WebP or JPEG while they upload, with an optional thumbnail.
+### Images and Thumbnails {icon="pencil"}
+Resize, compress and convert images to WebP or JPEG while they upload, with a thumbnail by width, height or both.
 
 ### Video and Audio {icon="automation"}
 Transcode, resize and mute videos or convert audio with FFmpeg, queued after the upload commits.
