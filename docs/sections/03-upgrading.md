@@ -13,8 +13,6 @@ Two behaviors change:
 - **Deleting an upload** deletes its file only after the row is deleted and the transaction commits. A deletion rolled back keeps the file, and an upload stored in a transaction that rolls back has its files deleted. Before, the file was deleted first, even when the row stayed.
 - **Very large images** (more than `max_pixels`, 50 megapixels by default) are rejected with `InvalidArgumentException` when the `thumbnail` option would decode them, and so are images whose size PHP cannot read. Set `max_pixels` to `null` to keep the old behavior.
 
-Thumbnails made with the `thumbnail` option now apply a JPEG's EXIF orientation when the `exif` extension is loaded.
-
 ### From 13.0
 
 13.1 generates thumbnails with Intervention Image 4 instead of 2. The package's own API, options and stored files do not change.

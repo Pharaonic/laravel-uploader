@@ -42,11 +42,11 @@ FFprobe reports a video stream without a usable width and height, so the frames 
 
 ### "The image size cannot be read, so it cannot be checked against max_pixels."
 
-PHP's `getimagesize()` cannot read the image's width and height, so the file is broken or in a format PHP does not measure (such as AVIF or HEIC on PHP 8.0). Nothing was stored. Set `max_pixels` to `null` to let the image driver decode such files without the limit.
+PHP's `getimagesize()` cannot read the image's width and height, so the file is broken or in a format PHP does not measure (such as HEIC). Nothing was stored. Set `max_pixels` to `null` to let the image driver decode such files without the limit.
 
 ### "The image driver cannot process ..."
 
-The driver cannot read or write that format, such as AVIF with GD on PHP 8.0, or an SVG with `resize()`. Pick another format or switch Intervention Image to Imagick.
+The driver cannot read or write that format, such as AVIF with a GD built without it, or an SVG with `resize()`. Pick another format or switch Intervention Image to Imagick.
 
 ### "Visibility is only available for S3."
 

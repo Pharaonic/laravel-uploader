@@ -29,7 +29,7 @@ $upload->thumbnail->name; // "photo-thumbnail.jpg" for photo.jpg
 ['width' => 50, 'height' => 50];     // 50 × 50
 ```
 
-A `thumbnail` option without `width` or `height` throws `InvalidArgumentException` before anything is stored, and so does an image with more pixels than `max_pixels`. A JPEG's EXIF orientation is applied to the thumbnail when the `exif` extension is loaded.
+A `thumbnail` option without `width` or `height` throws `InvalidArgumentException` before anything is stored, and so does an image with more pixels than `max_pixels`. A photo's EXIF orientation is applied to the thumbnail.
 
 ### Which files get one
 
