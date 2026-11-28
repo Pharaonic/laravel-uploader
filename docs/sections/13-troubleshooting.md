@@ -34,7 +34,11 @@ The image is larger than `max_pixels`. Raise the limit, or set it to `null`, if 
 
 ### "The video frames have more than 50000000 pixels."
 
-The video's resolution is above `max_pixels`. Raise the limit if your server can decode such videos. Nothing was stored, or, when a queued job found it, the upload is `failed`.
+One of the video's streams, cover art included, is above `max_pixels`. Raise the limit if your server can decode such videos. Nothing was stored, or, when a queued job found it, the upload is `failed`.
+
+### "The video frame size cannot be read."
+
+FFprobe reports a video stream without a usable width and height, so the frames cannot be checked against `max_pixels`. The file is broken or crafted. Nothing was stored. Setting `max_pixels` to `null` turns the check off.
 
 ### "The image size cannot be read, so it cannot be checked against max_pixels."
 
