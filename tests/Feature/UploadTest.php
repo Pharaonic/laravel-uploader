@@ -162,8 +162,21 @@ class UploadTest extends TestCase
         try {
             Uploader::upload($file, ['thumbnail' => ['width' => 10]]);
             $this->fail('No exception was thrown.');
+        } catch (InvalidArgumentException $e) {
+            // Its size cannot be read, so it is rejected before anything is stored.
+            $this->assertStringContainsString('cannot be read', $e->getMessage());
+        }
+
+        $this->assertSame(0, Upload::query()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        config(['pharaonic.uploader.max_pixels' => null]);
+
+        try {
+            Uploader::upload(UploadedFile::fake()->create('scan.tiff', 1, 'image/tiff'), ['thumbnail' => ['width' => 10]]);
+            $this->fail('No exception was thrown.');
         } catch (NotReadableException $e) {
-            // The original was stored before the thumbnail failed, then removed.
+            // Without the limit, the original was stored before the thumbnail failed, then removed.
         }
 
         $this->assertSame(0, Upload::query()->count());

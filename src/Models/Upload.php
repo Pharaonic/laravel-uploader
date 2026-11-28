@@ -10,6 +10,7 @@ use Pharaonic\Laravel\Uploader\Concerns\HasVisibility;
 /**
  * @property int $id
  * @property int|null $thumbnail_id
+ * @property int|null $original_id
  * @property string $hash
  * @property string $name
  * @property string $path
@@ -18,16 +19,45 @@ use Pharaonic\Laravel\Uploader\Concerns\HasVisibility;
  * @property string $mime
  * @property string $disk
  * @property string|null $visibility
+ * @property string|null $status
+ * @property array<string, mixed>|null $processing
+ * @property array<string, mixed>|null $metadata
  * @property-read string $url
  * @property-read string $temporaryUrl
  * @property-read \Illuminate\Support\Carbon|null $created_at
  * @property-read \Illuminate\Support\Carbon|null $updated_at
  * @property-read Upload|null $thumbnail
+ * @property-read Upload|null $original
  */
 class Upload extends Model
 {
     use HasUrls;
     use HasVisibility;
+
+    /**
+     * Processing was requested and waits for its turn (queued media).
+     */
+    public const STATUS_PENDING = 'pending';
+
+    /**
+     * Processing is running.
+     */
+    public const STATUS_PROCESSING = 'processing';
+
+    /**
+     * Processing finished; the stored file is the processed one.
+     */
+    public const STATUS_COMPLETED = 'completed';
+
+    /**
+     * Processing failed; the stored file is still the original.
+     */
+    public const STATUS_FAILED = 'failed';
+
+    /**
+     * Processing was requested but not applied, such as resizing an animated image.
+     */
+    public const STATUS_SKIPPED = 'skipped';
 
     /**
      * The attributes that are mass assignable.
@@ -44,6 +74,8 @@ class Upload extends Model
         'mime',
         'disk',
         'visibility',
+        'original_id',
+        'status',
     ];
 
     /**
@@ -53,6 +85,8 @@ class Upload extends Model
      */
     protected $casts = [
         'size' => 'integer',
+        'processing' => 'array',
+        'metadata' => 'array',
     ];
 
     /**
@@ -73,6 +107,16 @@ class Upload extends Model
     public function thumbnail()
     {
         return $this->hasOne(static::class, 'id', 'thumbnail_id');
+    }
+
+    /**
+     * Getting the original file, kept by preserveOriginal() when the file was processed.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
+     */
+    public function original()
+    {
+        return $this->hasOne(static::class, 'id', 'original_id');
     }
 
     /**

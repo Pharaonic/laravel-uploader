@@ -28,6 +28,10 @@ class ServiceProviderTest extends TestCase
             'extensional' => true,
             'controller' => UploadController::class,
             'uri' => '/file',
+            'thumbnail' => ['width' => 400, 'height' => null, 'ratio' => true],
+            'max_pixels' => 50000000,
+            'ffmpeg' => ['binary' => 'ffmpeg', 'ffprobe' => 'ffprobe', 'timeout' => 3600, 'threads' => 0],
+            'processing' => ['sync' => false, 'connection' => null, 'queue' => null, 'tries' => 3, 'backoff' => 60, 'timeout' => 3600],
         ], config('pharaonic.uploader'));
     }
 
@@ -85,7 +89,7 @@ class ServiceProviderTest extends TestCase
 
     public function test_the_unique_hash_migration_can_be_rolled_back(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1])->run();
+        $this->artisan('migrate:rollback', ['--step' => 2])->run();
 
         $attributes = ['hash' => 'same', 'name' => 'a.txt', 'path' => 'a.txt', 'size' => 1, 'extension' => 'txt', 'mime' => 'text/plain'];
         (new Upload($attributes))->save();
