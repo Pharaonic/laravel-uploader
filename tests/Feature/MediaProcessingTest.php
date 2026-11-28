@@ -277,12 +277,18 @@ class MediaProcessingTest extends TestCase
     public function test_ffmpeg_refuses_playlists_disguised_as_video(): void
     {
         $this->requiresFfmpeg();
-        $path = $this->temporaryFile('evil.mp4', "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10.0,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n");
+        $playlist = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10.0,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n";
 
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('not on whitelist');
-
-        (new Ffmpeg)->probe($path);
+        foreach (['evil.mp4', 'evil.m3u8'] as $name) {
+            try {
+                (new Ffmpeg)->probe($this->temporaryFile($name, $playlist));
+                $this->fail('FFprobe should have refused ['.$name.'].');
+            } catch (RuntimeException $e) {
+                // FFmpeg 4 detects the playlist and refuses the hls demuxer; later
+                // releases trust the extension and fail in the mov demuxer.
+                $this->assertMatchesRegularExpression('/not on whitelist|Invalid data found/', $e->getMessage());
+            }
+        }
     }
 
     public function test_file_names_never_reach_a_shell(): void
