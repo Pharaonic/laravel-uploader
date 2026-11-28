@@ -295,6 +295,7 @@ class ImageProcessor
             $image = $manager->canvas($image->width(), $image->height(), '#ffffff')->insert($image);
         }
 
+        $this->stripMetadata($image);
         $temporary = $this->temporary();
 
         try {
@@ -332,6 +333,7 @@ class ImageProcessor
             $image->resize($thumbnail['width'], $thumbnail['height']);
         }
 
+        $this->stripMetadata($image);
         $temporary = $this->temporary();
 
         try {
@@ -391,14 +393,27 @@ class ImageProcessor
         return $key !== null && ! empty($info[$key]);
     }
 
-    private function temporary(): string
+    /**
+     * Remove metadata (EXIF, GPS, …) before an image is encoded. GD never writes it;
+     * Imagick keeps it unless it is stripped.
+     */
+    private function stripMetadata(\Intervention\Image\Image $image): void
     {
-        $temporary = tempnam(sys_get_temp_dir(), 'pharaonic-image-');
+        $core = $image->getCore();
 
-        if ($temporary === false) {
-            throw new RuntimeException('Unable to create a temporary image file.');
+        if (is_object($core) && method_exists($core, 'stripImage')) {
+            $core->stripImage();
         }
-
-        return $temporary;
     }
+
+        private function temporary(): string
+        {
+            $temporary = tempnam(sys_get_temp_dir(), 'pharaonic-image-');
+
+            if ($temporary === false) {
+                throw new RuntimeException('Unable to create a temporary image file.');
+            }
+
+            return $temporary;
+        }
 }
