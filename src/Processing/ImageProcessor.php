@@ -3,6 +3,7 @@
 namespace Pharaonic\Laravel\Uploader\Processing;
 
 use Illuminate\Support\Facades\Config;
+use Intervention\Image\Config as ImageConfig;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\Encoders\AutoEncoder;
@@ -27,8 +28,8 @@ use RuntimeException;
  *
  * This is the one class whose code differs between the lines: Intervention
  * Image 2 on 6.x–12.x, 4 on 13.x. Intervention Image 4 applies the EXIF
- * orientation while decoding and fills transparency with its configured
- * background (white) when encoding JPEG.
+ * orientation while decoding, fills transparency with its configured
+ * background (white) when encoding JPEG, and strips metadata when encoding.
  *
  * @internal
  */
@@ -344,9 +345,14 @@ class ImageProcessor
         return new ImageManager($this->driver());
     }
 
+    /**
+     * The driver, set to strip metadata (EXIF, GPS, …) from every image it encodes.
+     */
     protected function driver(): DriverInterface
     {
-        return Config::get('images.default') === 'imagick' ? new ImagickDriver : new GdDriver;
+        $config = new ImageConfig(strip: true);
+
+        return Config::get('images.default') === 'imagick' ? new ImagickDriver($config) : new GdDriver($config);
     }
 
     /**
