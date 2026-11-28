@@ -43,13 +43,13 @@ Image::make()->resize(maxWidth: 4000, upscale: true);    // 4000 × 2000
 - **Resized, compressed or converted**: the processed image is stored instead of the original, and `status` is `completed`. Re-encoding drops the image's EXIF data. The original is stored too only with `preserveOriginal()`.
 - **Animated** GIF, WebP or PNG (read from the file's own blocks and chunks, so a static image is never taken for one): re-encoding would keep only the first frame, so the animation is stored unchanged, with a first-frame thumbnail, and `status` is `skipped` (`processing['reason']` is `animated`).
 
-The quality is only a hint to the encoder. JPEG, WebP and AVIF trade quality for size, PNG turns it into a compression level, and GIF ignores it. The output size is never guaranteed. Without `compress()`, a re-encoded image uses quality 90.
+The quality is only a hint to the encoder. JPEG, WebP and AVIF trade quality for size; PNG, GIF and BMP ignore it. The output size is never guaranteed. Without `compress()`, a re-encoded image uses quality 90.
 
-A JPEG photo's EXIF orientation is applied before it is resized and when its thumbnail is made, when the `exif` extension is loaded. Converting an image with transparency to JPEG fills the transparent pixels with white.
+A photo's EXIF orientation is applied when Intervention Image decodes it, before it is resized and when its thumbnail is made. Converting an image with transparency to JPEG fills the transparent pixels with white.
 
 ### Which images can be processed
 
-Processing reads the raster formats the image driver can decode: JPEG, PNG, GIF, WebP and BMP with GD. Writing WebP or AVIF also depends on the driver (GD on PHP 8.0 cannot write AVIF).
+Processing reads and writes the raster formats the image driver supports: JPEG, PNG, GIF, WebP, BMP and, when GD or Imagick is built with it, AVIF.
 
 - A format the driver cannot write throws `ProcessingUnavailableException` before anything is stored.
 - An SVG, or any type the driver cannot read, is stored as it is with `Image::make()`. Asking such a file for `resize()`, `compress()`, `convert()` or `thumbnail()` throws `ProcessingUnavailableException`.
