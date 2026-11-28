@@ -295,6 +295,7 @@ class ImageProcessor
             $image = $manager->canvas($image->width(), $image->height(), '#ffffff')->insert($image);
         }
 
+        $this->stripMetadata($image);
         $temporary = $this->temporary();
 
         try {
@@ -332,6 +333,7 @@ class ImageProcessor
             $image->resize($thumbnail['width'], $thumbnail['height']);
         }
 
+        $this->stripMetadata($image);
         $temporary = $this->temporary();
 
         try {
@@ -389,6 +391,19 @@ class ImageProcessor
         $info = gd_info();
 
         return $key !== null && ! empty($info[$key]);
+    }
+
+    /**
+     * Remove metadata (EXIF, GPS, …) before an image is encoded. GD never writes it;
+     * Imagick keeps it unless it is stripped.
+     */
+    private function stripMetadata(\Intervention\Image\Image $image): void
+    {
+        $core = $image->getCore();
+
+        if (is_object($core) && method_exists($core, 'stripImage')) {
+            $core->stripImage();
+        }
     }
 
     private function temporary(): string
