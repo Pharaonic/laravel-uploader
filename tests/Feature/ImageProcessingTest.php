@@ -299,6 +299,59 @@ class ImageProcessingTest extends TestCase
         $this->assertSame([20, 40], $this->dimensions($upload->thumbnail));
     }
 
+    public function test_frame_markers_inside_metadata_do_not_make_an_image_animated(): void
+    {
+        $this->requiresGd();
+
+        // A static PNG whose text chunk, placed before the image data, contains "acTL".
+        $png = (string) file_get_contents((string) $this->image('photo.png', 200, 100)->getRealPath());
+        $png = substr($png, 0, 33).$this->pngChunk('tEXt', "Comment\0acTL acTL").substr($png, 33);
+
+        // A static GIF whose comment contains two graphic control extension markers.
+        $gif = (string) file_get_contents((string) $this->image('photo.gif', 200, 100)->getRealPath());
+        $comment = "\x21\xFE\x0C"."\x21\xF9\x04\x00\x21\xF9\x04\x00\x00\x00\x00\x00"."\x00";
+        $gif = substr($gif, 0, -1).$comment."\x3B";
+
+        foreach (['fake.png' => $png, 'fake.gif' => $gif] as $name => $content) {
+            $upload = Uploader::upload($this->realFile($name, $content), ['processing' => Image::make()->resize(maxWidth: 100)]);
+
+            $this->assertSame(Upload::STATUS_COMPLETED, $upload->status, $name);
+            $this->assertSame([100, 50], $this->dimensions($upload), $name);
+        }
+    }
+
+    public function test_a_real_apng_is_stored_unchanged(): void
+    {
+        $this->requiresGd();
+
+        // An animation control chunk (2 frames) right after the header chunk.
+        $png = (string) file_get_contents((string) $this->image('photo.png', 200, 100)->getRealPath());
+        $apng = substr($png, 0, 33).$this->pngChunk('acTL', pack('NN', 2, 0)).substr($png, 33);
+
+        $upload = Uploader::upload($this->realFile('animation.png', $apng), ['processing' => Image::make()->resize(maxWidth: 100)]);
+
+        $this->assertSame(Upload::STATUS_SKIPPED, $upload->status);
+        $this->assertSame($apng, Storage::disk('local')->get($upload->path));
+    }
+
+    public function test_webp_animation_is_read_from_its_chunks(): void
+    {
+        $processor = new \Pharaonic\Laravel\Uploader\Processing\ImageProcessor;
+        $chunk = fn (string $type, string $data) => $type.pack('V', strlen($data)).$data.(strlen($data) % 2 ? "\0" : '');
+        $riff = fn (string $chunks) => 'RIFF'.pack('V', strlen($chunks) + 4).'WEBP'.$chunks;
+
+        $animated = $this->temporaryFile('animated.webp', $riff($chunk('VP8X', str_repeat("\0", 10)).$chunk('ANIM', str_repeat("\0", 6)).$chunk('ANMF', str_repeat("\0", 16))));
+        $static = $this->temporaryFile('static.webp', $riff($chunk('VP8X', str_repeat("\0", 10)).$chunk('EXIF', 'ANIM ANMF').$chunk('VP8 ', str_repeat("\0", 10))));
+
+        $this->assertTrue($processor->animated($animated, 'image/webp'));
+        $this->assertFalse($processor->animated($static, 'image/webp'));
+    }
+
+    private function pngChunk(string $type, string $data): string
+    {
+        return pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
+    }
+
     private function animatedGif(): string
     {
         // Two 1×1 frames, each with a graphic control extension.
