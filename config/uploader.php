@@ -47,8 +47,8 @@ return [
     ],
 
     /**
-     * Largest image (width × height) that is decoded for a thumbnail or processing.
-     * Larger images are rejected. Null disables the limit.
+     * Largest image, or video frame, (width × height) that is decoded for a thumbnail
+     * or processing. Larger ones are rejected. Null disables the limit.
      */
     'max_pixels' => 50000000,
 
