@@ -2,11 +2,16 @@
 - Laravel Package {color=blue}
 - {release.label} {color=green}
 - {package.license} License {color=purple}
+- AI Ready {color=violet}
 :::
 
 # Laravel Uploader
 
 Laravel Uploader stores uploaded files on any Laravel disk under a random hashed name and records each one in an `uploads` table. The `Upload` model gives you the right URL for the file, its readable size, an optional image thumbnail, and S3 visibility control, so a controller only needs one call to `upload()`. Images can be resized, compressed and converted while they upload, and videos and audio transcoded with FFmpeg on your queue.
+
+:::success AI Ready
+Laravel Uploader ships Laravel Boost resources: a guideline loaded in every session and an `uploader-development` skill loaded when your agent stores, serves or processes files. Run `php artisan boost:install` and Claude Code, Cursor, Codex, Copilot or Gemini CLI write correct uploads, URLs and processing. See [AI Ready](#ai-ready).
+:::
 
 :::features
 ### Any Disk {icon="folder"}
@@ -35,6 +40,9 @@ Transcode, resize and mute videos or convert audio with FFmpeg, queued after the
 
 ### Safe Deletes {icon="database"}
 Files are deleted only once their deletion commits, and a rolled back upload leaves no file behind.
+
+### AI Ready {icon="bot"}
+Laravel Boost guideline and skill included, so php artisan boost:install teaches your coding agent the package.
 :::
 
 :::info Quick Tip
