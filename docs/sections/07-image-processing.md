@@ -53,7 +53,7 @@ Processing reads the raster formats the image driver can decode: JPEG, PNG, GIF,
 
 - A format the driver cannot write throws `ProcessingUnavailableException` before anything is stored.
 - An SVG, or any type the driver cannot read, is stored as it is with `Image::make()`. Asking such a file for `resize()`, `compress()`, `convert()` or `thumbnail()` throws `ProcessingUnavailableException`.
-- An image with more pixels than `max_pixels` (default 50 megapixels) throws `InvalidArgumentException` before it is decoded. The limit also applies to the `thumbnail` option.
+- An image with more pixels than `max_pixels` (default 50 megapixels) throws `InvalidArgumentException` before it is decoded, and so does an image whose size PHP cannot read. The limit also applies to the `thumbnail` option.
 
 `Image` processing applies only to `image/*` files: passing it with any other file throws `InvalidArgumentException`. It cannot be combined with the `thumbnail` option of the same upload.
 

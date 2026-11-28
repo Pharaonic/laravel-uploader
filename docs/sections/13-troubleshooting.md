@@ -32,6 +32,10 @@ Read `$upload->processing['error']`. The stored file is still the original. Afte
 
 The image is larger than `max_pixels`. Raise the limit, or set it to `null`, if your server has the memory to decode such images.
 
+### "The image size cannot be read, so it cannot be checked against max_pixels."
+
+PHP's `getimagesize()` cannot read the image's width and height, so the file is broken or in a format PHP does not measure (such as AVIF or HEIC on PHP 8.0). Nothing was stored. Set `max_pixels` to `null` to let the image driver decode such files without the limit.
+
 ### "The image driver cannot process ..."
 
 The driver cannot read or write that format, such as AVIF with GD on PHP 8.0, or an SVG with `resize()`. Pick another format or switch Intervention Image to Imagick.

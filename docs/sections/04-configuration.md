@@ -40,7 +40,7 @@ return [
 | `controller` | `UploadController::class` | Invokable controller of the file route. |
 | `uri` | `/file` | URI prefix of the file route; the hash follows it. |
 | `thumbnail` | 400 px wide, with the ratio | Thumbnail size of `Image` processing without its own `thumbnail()` size, and the width of video thumbnails. |
-| `max_pixels` | `50000000` | Largest image (width × height) decoded for a thumbnail or processing; larger ones are rejected. `null` disables it. |
+| `max_pixels` | `50000000` | Largest image (width × height) decoded for a thumbnail or processing; larger ones, and images whose size cannot be read, are rejected. `null` disables it. |
 | `ffmpeg.binary` / `ffmpeg.ffprobe` | `ffmpeg` / `ffprobe` | Names searched on `PATH`, or absolute paths. Needed only for video and audio processing. |
 | `ffmpeg.timeout` | `3600` | Seconds one FFmpeg or FFprobe command may run. |
 | `ffmpeg.threads` | `0` | FFmpeg threads; `0` lets FFmpeg decide. |

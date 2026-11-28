@@ -18,7 +18,7 @@ All notable changes to this project will be documented in this file.
 
 - Behavior change from 6.1.x: deleting an upload deletes its file, and its thumbnail's, once the row is deleted and the transaction commits (`deleted` instead of `deleting`). A deletion that rolls back keeps the files.
 - Behavior change from 6.1.x: an upload stored inside a transaction that rolls back has its files deleted, and a record that cannot be saved leaves no file or thumbnail behind.
-- Behavior change from 6.1.x: an image with more pixels than `max_pixels` (50 megapixels) is rejected with `InvalidArgumentException` before it is decoded for a thumbnail. Set it to `null` to disable the limit.
+- Behavior change from 6.1.x: an image with more pixels than `max_pixels` (50 megapixels) is rejected with `InvalidArgumentException` before it is decoded for a thumbnail, and so is an image whose size cannot be read (such an image used to fail later with Intervention's `NotReadableException`). Set it to `null` to disable the limit.
 - Thumbnails apply a JPEG's EXIF orientation when the `exif` extension is loaded.
 - The package requires `illuminate/bus`, `illuminate/console` and `illuminate/queue`.
 
