@@ -3,6 +3,7 @@
 namespace Pharaonic\Laravel\Uploader\Processing;
 
 use Illuminate\Support\Facades\Config;
+use InvalidArgumentException;
 use Pharaonic\Laravel\Uploader\Exceptions\ProcessingUnavailableException;
 use RuntimeException;
 
@@ -75,6 +76,7 @@ class Ffmpeg
             '-print_format', 'json',
             '-show_format',
             '-show_streams',
+            ...self::pixelLimit(),
             'file:'.$path,
         ]);
 
@@ -113,10 +115,33 @@ class Ffmpeg
         $this->execute($this->binary('binary'), array_merge(
             ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y'],
             $input,
+            self::pixelLimit(),
             ['-protocol_whitelist', 'file', '-format_whitelist', self::DEMUXERS, '-i', 'file:'.$path],
             is_numeric($threads) && (int) $threads > 0 ? ['-threads', (string) (int) $threads] : [],
             $output
         ));
+    }
+
+    /**
+     * The `max_pixels` option of the uploader config, or null when it is off.
+     */
+    public static function maxPixels(): ?int
+    {
+        $max = Config::get('pharaonic.uploader.max_pixels');
+
+        return is_numeric($max) && (int) $max > 0 ? (int) $max : null;
+    }
+
+    /**
+     * Make the decoders themselves refuse frames over `max_pixels`.
+     *
+     * @return array<int, string>
+     */
+    private static function pixelLimit(): array
+    {
+        $max = self::maxPixels();
+
+        return $max === null ? [] : ['-max_pixels', (string) $max];
     }
 
     /**
@@ -227,6 +252,10 @@ class Ffmpeg
         fclose($out);
         fclose($err);
         proc_close($process);
+
+        if ($exitCode !== 0 && str_contains($stderr, 'exceeds specified max pixel count')) {
+            throw new InvalidArgumentException('The video frames have more than '.self::maxPixels().' pixels.');
+        }
 
         if ($exitCode !== 0) {
             throw new RuntimeException(basename($resolved).' failed: '.$this->clean($stderr));
