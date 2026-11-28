@@ -3,8 +3,11 @@
 namespace Pharaonic\Laravel\Uploader;
 
 use Composer\InstalledVersions;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Pharaonic\Laravel\Uploader\Models\Upload;
 use Pharaonic\Laravel\Uploader\Observers\UploadObserver;
@@ -26,6 +29,8 @@ class UploaderServiceProvider extends ServiceProvider
         Config::set('Pharaonic.uploader', Config::get('pharaonic.uploader'));
 
         $this->app->singleton('pharaonic.uploader', fn () => new Classes\Uploader);
+        $this->app->singleton(Support\Transactions::class);
+        $this->app->singleton(Processing\Ffmpeg::class);
     }
 
     /**
@@ -43,6 +48,9 @@ class UploaderServiceProvider extends ServiceProvider
 
         Upload::observe(UploadObserver::class);
 
+        Event::listen(TransactionCommitted::class, fn (TransactionCommitted $event) => Support\Resolve::make(Support\Transactions::class)->committed($event));
+        Event::listen(TransactionRolledBack::class, fn (TransactionRolledBack $event) => Support\Resolve::make(Support\Transactions::class)->rolledBack($event));
+
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../routes/uploader.php');
 
@@ -54,6 +62,8 @@ class UploaderServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../database/migrations' => $this->app->databasePath('migrations'),
             ], ['pharaonic', 'laravel-uploader', 'pharaonic-migrations', 'uploader-migrations']);
+
+            $this->commands([Console\ProcessUploadsCommand::class]);
         }
     }
 

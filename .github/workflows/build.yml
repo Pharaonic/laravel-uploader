@@ -73,9 +73,14 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: fileinfo, gd, pdo_sqlite, sqlite3
+          extensions: exif, fileinfo, gd, pdo_sqlite, sqlite3
           coverage: none
           tools: composer:v2
+
+      # Package-specific: the media processing tests run FFmpeg and are skipped without it.
+      - name: Install FFmpeg
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Install dependencies
         uses: ramsey/composer-install@v4
@@ -90,4 +95,72 @@ jobs:
 
       - name: Run tests
         if: ${{ !(matrix.os == 'ubuntu-latest' && matrix.php == needs.matrix.outputs.lowest && matrix.dependencies == 'highest') }}
+        run: composer test
+
+  # Package-specific: the migrations, transactions and processing claims on real servers.
+  databases:
+    name: ${{ matrix.database }} - PHP ${{ needs.matrix.outputs.lowest }}
+    needs: matrix
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: mysql
+            image: mysql:8.4
+            port: 3306
+            options: --health-cmd="mysqladmin ping -h 127.0.0.1 -psecret" --health-interval=5s --health-timeout=5s --health-retries=20
+          - database: mariadb
+            image: mariadb:11
+            port: 3306
+            options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+          - database: pgsql
+            image: postgres:16
+            port: 5432
+            options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=5s --health-retries=20
+
+    runs-on: ubuntu-latest
+
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: uploader
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: uploader
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: uploader
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        options: ${{ matrix.options }}
+
+    env:
+      UPLOADER_DB: ${{ matrix.database }}
+      UPLOADER_DB_HOST: 127.0.0.1
+      UPLOADER_DB_PORT: ${{ matrix.port }}
+      UPLOADER_DB_DATABASE: uploader
+      UPLOADER_DB_PASSWORD: secret
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ needs.matrix.outputs.lowest }}
+          extensions: exif, fileinfo, gd, pdo_mysql, pdo_pgsql
+          coverage: none
+          tools: composer:v2
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@v4
+        with:
+          dependency-versions: highest
+
+      - name: Run tests
         run: composer test
