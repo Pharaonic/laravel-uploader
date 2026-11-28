@@ -94,6 +94,60 @@ class MediaProcessingTest extends TestCase
         $this->assertSame(0, Upload::query()->count());
     }
 
+    public function test_every_video_stream_is_checked_against_max_pixels(): void
+    {
+        $this->requiresFfmpeg();
+
+        // A small first video stream (320×240) and a larger second one (640×480).
+        $path = $this->temporaryFile('two-streams.mkv', '');
+        $process = proc_open([
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
+            '-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=5',
+            '-f', 'lavfi', '-i', 'testsrc=duration=1:size=640x480:rate=5',
+            '-map', '0', '-map', '1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $path,
+        ], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertIsResource($process);
+        stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        $this->assertSame(0, proc_close($process));
+
+        config(['pharaonic.uploader.max_pixels' => 320 * 240]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('more than 76800 pixels');
+
+        Uploader::upload(new UploadedFile($path, 'two-streams.mkv', null, null, true), ['processing' => Video::make()->thumbnail()]);
+    }
+
+    public function test_a_video_frame_size_that_cannot_be_read_is_rejected(): void
+    {
+        $this->requiresFfmpeg();
+
+        $ffmpeg = new class extends Ffmpeg
+        {
+            public function probe(string $path): array
+            {
+                return ['format' => ['duration' => '1.0'], 'streams' => [['codec_type' => 'video', 'width' => 0, 'height' => 0]]];
+            }
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('frame size cannot be read');
+
+        (new MediaProcessor($ffmpeg))->prepare($this->video(), Video::make()->thumbnail());
+    }
+
+    public function test_ffmpeg_itself_refuses_frames_over_max_pixels(): void
+    {
+        $file = $this->video();
+        config(['pharaonic.uploader.max_pixels' => 1000]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('more than 1000 pixels');
+
+        (new Ffmpeg)->run((string) $file->getRealPath(), [], ['-frames:v', '1', '-f', 'image2', 'file:'.$this->temporaryFile('frame.jpg', '')]);
+    }
+
     public function test_the_job_checks_the_frame_size_again_before_running_ffmpeg(): void
     {
         Queue::fake();
