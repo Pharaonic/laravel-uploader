@@ -236,7 +236,7 @@ class ImageProcessingTest extends TestCase
     {
         $this->requiresGd();
 
-        if (function_exists('imageavif')) {
+        if (! empty(gd_info()['AVIF Support'])) {
             $this->markTestSkipped('This GD build writes AVIF.');
         }
 
@@ -252,6 +252,8 @@ class ImageProcessingTest extends TestCase
 
     public function test_an_image_whose_size_cannot_be_read_is_rejected_before_storing(): void
     {
+        $this->requiresGd();
+
         $broken = fn () => new UploadedFile($this->temporaryFile('broken.png', "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0"), 'broken.png', null, null, true);
 
         foreach ([['thumbnail' => ['width' => 10]], ['processing' => Image::make()->thumbnail()]] as $options) {
