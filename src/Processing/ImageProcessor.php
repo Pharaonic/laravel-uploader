@@ -81,6 +81,10 @@ class ImageProcessor
 
     /**
      * Determine whether the image has more than one frame (GIF, WebP or APNG).
+     *
+     * The file structure is walked (GIF blocks, PNG and WebP chunks), so bytes that
+     * only look like a frame marker, inside a comment or text chunk, do not count.
+     * A malformed file is treated as a single frame and processed as usual.
      */
     public function animated(string $path, string $mime): bool
     {
@@ -92,16 +96,157 @@ class ImageProcessor
 
         switch (self::RASTER[$mime] ?? null) {
             case 'gif':
-                // Each frame starts with a graphic control extension.
-                return substr_count($content, "\x21\xF9\x04") > 1;
+                return $this->gifFrames($content) > 1;
 
             case 'webp':
-                return substr($content, 12, 4) === 'VP8X' && (ord($content[20] ?? "\0") & 0x02) === 0x02;
+                return $this->webpAnimated($content);
 
             case 'png':
-                $data = strpos($content, 'IDAT');
+                return $this->pngAnimated($content);
+        }
 
-                return $data !== false && strpos(substr($content, 0, $data), 'acTL') !== false;
+        return false;
+    }
+
+    /**
+     * Count the image descriptors of a GIF, walking its blocks.
+     */
+    private function gifFrames(string $content): int
+    {
+        $length = strlen($content);
+
+        if ($length < 13 || ! in_array(substr($content, 0, 6), ['GIF87a', 'GIF89a'], true)) {
+            return 0;
+        }
+
+        $offset = 13;
+        $flags = ord($content[10]);
+
+        if (($flags & 0x80) !== 0) {
+            $offset += 3 * (2 << ($flags & 0x07));
+        }
+
+        $frames = 0;
+
+        while ($offset < $length) {
+            $block = ord($content[$offset]);
+
+            if ($block === 0x3B) {
+                break;
+            }
+
+            if ($block === 0x21) {
+                // Extension: label, then data sub-blocks.
+                $offset = $this->skipSubBlocks($content, $offset + 2);
+            } elseif ($block === 0x2C) {
+                // Image descriptor, its local color table, the LZW code size, then data sub-blocks.
+                if ($offset + 10 > $length) {
+                    break;
+                }
+
+                $frames++;
+                $local = ord($content[$offset + 9]);
+                $offset += 10;
+
+                if (($local & 0x80) !== 0) {
+                    $offset += 3 * (2 << ($local & 0x07));
+                }
+
+                $offset = $this->skipSubBlocks($content, $offset + 1);
+            } else {
+                break;
+            }
+
+            if ($offset < 0) {
+                break;
+            }
+        }
+
+        return $frames;
+    }
+
+    /**
+     * Skip GIF data sub-blocks; -1 when the file ends inside them.
+     */
+    private function skipSubBlocks(string $content, int $offset): int
+    {
+        $length = strlen($content);
+
+        while ($offset < $length) {
+            $size = ord($content[$offset]);
+            $offset++;
+
+            if ($size === 0) {
+                return $offset;
+            }
+
+            $offset += $size;
+        }
+
+        return -1;
+    }
+
+    /**
+     * Determine whether a PNG has an animation control chunk before its image data.
+     */
+    private function pngAnimated(string $content): bool
+    {
+        $length = strlen($content);
+
+        if (substr($content, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+            return false;
+        }
+
+        $offset = 8;
+
+        while ($offset + 8 <= $length) {
+            $header = unpack('Nsize', substr($content, $offset, 4));
+            $size = is_array($header) && is_int($header['size']) ? $header['size'] : -1;
+            $type = substr($content, $offset + 4, 4);
+
+            if ($size < 0 || $type === 'IDAT' || $type === 'IEND') {
+                return false;
+            }
+
+            if ($type === 'acTL') {
+                $control = unpack('Nframes', substr($content, $offset + 8, 4));
+
+                return is_array($control) && is_int($control['frames']) && $control['frames'] > 1;
+            }
+
+            $offset += 12 + $size;
+        }
+
+        return false;
+    }
+
+    /**
+     * Determine whether a WebP has an animation chunk, walking its RIFF chunks.
+     */
+    private function webpAnimated(string $content): bool
+    {
+        $length = strlen($content);
+
+        if (substr($content, 0, 4) !== 'RIFF' || substr($content, 8, 4) !== 'WEBP') {
+            return false;
+        }
+
+        $offset = 12;
+
+        while ($offset + 8 <= $length) {
+            $type = substr($content, $offset, 4);
+            $header = unpack('Vsize', substr($content, $offset + 4, 4));
+            $size = is_array($header) && is_int($header['size']) ? $header['size'] : -1;
+
+            if ($size < 0) {
+                return false;
+            }
+
+            if ($type === 'ANIM' || $type === 'ANMF') {
+                return true;
+            }
+
+            $offset += 8 + $size + ($size % 2);
         }
 
         return false;
@@ -150,6 +295,7 @@ class ImageProcessor
             $image = $manager->canvas($image->width(), $image->height(), '#ffffff')->insert($image);
         }
 
+        $this->stripMetadata($image);
         $temporary = $this->temporary();
 
         try {
@@ -187,6 +333,7 @@ class ImageProcessor
             $image->resize($thumbnail['width'], $thumbnail['height']);
         }
 
+        $this->stripMetadata($image);
         $temporary = $this->temporary();
 
         try {
@@ -230,28 +377,43 @@ class ImageProcessor
             return false;
         }
 
-        $functions = [
-            'jpg' => ['imagecreatefromjpeg', 'imagejpeg'],
-            'png' => ['imagecreatefrompng', 'imagepng'],
-            'gif' => ['imagecreatefromgif', 'imagegif'],
-            'webp' => ['imagecreatefromwebp', 'imagewebp'],
-            'bmp' => ['imagecreatefrombmp', 'imagebmp'],
-            'avif' => ['imagecreatefromavif', 'imageavif'],
+        // What the installed GD reads and writes, as gd_info() reports it.
+        $keys = [
+            'jpg' => ['JPEG Support', 'JPEG Support'],
+            'png' => ['PNG Support', 'PNG Support'],
+            'gif' => ['GIF Read Support', 'GIF Create Support'],
+            'webp' => ['WebP Support', 'WebP Support'],
+            'bmp' => ['BMP Support', 'BMP Support'],
+            'avif' => ['AVIF Support', 'AVIF Support'],
         ];
 
-        $function = $functions[$format][$read ? 0 : 1] ?? null;
+        $key = $keys[$format][$read ? 0 : 1] ?? null;
+        $info = gd_info();
 
-        return $function !== null && function_exists($function);
+        return $key !== null && ! empty($info[$key]);
     }
 
-    private function temporary(): string
+    /**
+     * Remove metadata (EXIF, GPS, …) before an image is encoded. GD never writes it;
+     * Imagick keeps it unless it is stripped.
+     */
+    private function stripMetadata(\Intervention\Image\Image $image): void
     {
-        $temporary = tempnam(sys_get_temp_dir(), 'pharaonic-image-');
+        $core = $image->getCore();
 
-        if ($temporary === false) {
-            throw new RuntimeException('Unable to create a temporary image file.');
+        if (is_object($core) && method_exists($core, 'stripImage')) {
+            $core->stripImage();
         }
-
-        return $temporary;
     }
+
+        private function temporary(): string
+        {
+            $temporary = tempnam(sys_get_temp_dir(), 'pharaonic-image-');
+
+            if ($temporary === false) {
+                throw new RuntimeException('Unable to create a temporary image file.');
+            }
+
+            return $temporary;
+        }
 }

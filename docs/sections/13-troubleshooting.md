@@ -32,6 +32,14 @@ Read `$upload->processing['error']`. The stored file is still the original. Afte
 
 The image is larger than `max_pixels`. Raise the limit, or set it to `null`, if your server has the memory to decode such images.
 
+### "The video frames have more than 50000000 pixels."
+
+One of the video's streams, cover art included, is above `max_pixels`. Raise the limit if your server can decode such videos. Nothing was stored, or, when a queued job found it, the upload is `failed`.
+
+### "The video frame size cannot be read."
+
+FFprobe reports a video stream without a usable width and height, so the frames cannot be checked against `max_pixels`. The file is broken or crafted. Nothing was stored. Setting `max_pixels` to `null` turns the check off.
+
 ### "The image size cannot be read, so it cannot be checked against max_pixels."
 
 PHP's `getimagesize()` cannot read the image's width and height, so the file is broken or in a format PHP does not measure (such as AVIF or HEIC on PHP 8.0). Nothing was stored. Set `max_pixels` to `null` to let the image driver decode such files without the limit.

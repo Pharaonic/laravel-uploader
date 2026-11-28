@@ -90,13 +90,16 @@ class MediaProcessor
         $options->validate();
         $this->ffmpeg->assertAvailable();
 
-        $metadata = $this->metadata($this->probe((string) $file->getRealPath()));
+        $probe = $this->probe((string) $file->getRealPath());
+        $metadata = $this->metadata($probe);
         $extension = strtolower((string) $file->extension());
 
         if ($options instanceof Video) {
             if (! isset($metadata['width'])) {
                 throw new InvalidArgumentException('The file has no video stream.');
             }
+
+            $this->assertFramePixels($probe);
 
             if ($options->edits()) {
                 $this->videoPlan($options, $extension, $metadata);
@@ -131,7 +134,8 @@ class MediaProcessor
      *
      * Retries are safe: a completed or deleted upload is left alone, and the original
      * stays the stored file until the result is complete. On a failure that will be
-     * retried the upload goes back to `pending`; on the last one it becomes `failed`.
+     * retried the upload goes back to `pending`; on the last one, or on invalid input,
+     * it becomes `failed`.
      *
      * @throws Throwable when processing fails.
      */
@@ -156,7 +160,8 @@ class MediaProcessor
         } catch (Throwable $e) {
             $this->discard($upload->disk, $created);
 
-            if ($lastAttempt) {
+            // Invalid input (such as frames over max_pixels) fails at once: a retry cannot fix it.
+            if ($lastAttempt || $e instanceof InvalidArgumentException) {
                 $this->fail($id, $e);
             } else {
                 Upload::query()->whereKey($id)->where('status', Upload::STATUS_PROCESSING)->update(['status' => Upload::STATUS_PENDING]);
@@ -280,7 +285,13 @@ class MediaProcessor
         $this->ffmpeg->assertAvailable();
 
         $source = $temporary[] = $this->download($upload);
-        $metadata = is_array($upload->metadata) ? $upload->metadata : $this->metadata($this->probe($source));
+        // Probe the stored file again: the limit is checked on what FFmpeg will decode.
+        $probe = $this->probe($source);
+        $metadata = $this->metadata($probe);
+
+        if ($options instanceof Video) {
+            $this->assertFramePixels($probe);
+        }
         $output = null;
 
         if ($options instanceof Video) {
@@ -294,7 +305,7 @@ class MediaProcessor
 
             if ($thumbnail !== null) {
                 $image = $temporary[] = $this->temporary();
-                $frame = ['-frames:v', '1', '-vf', 'scale=\'min(iw,'.$this->thumbnailWidth($thumbnail['width']).')\':-2', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2', 'file:'.$image];
+                $frame = ['-map', '0:v:0', '-frames:v', '1', '-vf', 'scale=\'min(iw,'.$this->thumbnailWidth($thumbnail['width']).')\':-2', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2', 'file:'.$image];
 
                 $this->ffmpeg->run($source, $this->thumbnailSeek($thumbnail['at'], $metadata), $frame);
 
@@ -634,6 +645,41 @@ class MediaProcessor
         }
 
         return ['-ss', number_format($time, 3, '.', '')];
+    }
+
+    /**
+     * Reject a video whose frames, in any of its video streams (cover art included),
+     * have more pixels than `max_pixels` allows, or whose frame size is unknown.
+     * FFmpeg itself also refuses such frames (see Ffmpeg::pixelLimit()).
+     *
+     * @param  array{format: array<string, mixed>, streams: array<int, array<mixed>>}  $probe
+     *
+     * @throws InvalidArgumentException
+     */
+    private function assertFramePixels(array $probe): void
+    {
+        $max = Ffmpeg::maxPixels();
+
+        if ($max === null) {
+            return;
+        }
+
+        foreach ($probe['streams'] as $stream) {
+            if (($stream['codec_type'] ?? null) !== 'video') {
+                continue;
+            }
+
+            $width = $stream['width'] ?? null;
+            $height = $stream['height'] ?? null;
+
+            if (! is_int($width) || ! is_int($height) || $width < 1 || $height < 1) {
+                throw new InvalidArgumentException('The video frame size cannot be read.');
+            }
+
+            if ($width * $height > $max) {
+                throw new InvalidArgumentException('The video frames have more than '.$max.' pixels.');
+            }
+        }
     }
 
     private function thumbnailWidth(?int $width): int
