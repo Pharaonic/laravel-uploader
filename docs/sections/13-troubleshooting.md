@@ -12,6 +12,34 @@ The image driver cannot read the format, such as TIFF or HEIC with GD. Set `IMAG
 
 The `thumbnail` option needs a `width`, a `height`, or both. Nothing was stored.
 
+### "Media processing needs FFmpeg, which was not found"
+
+FFmpeg or FFprobe is not on `PATH`. Install it (`sudo apt install ffmpeg`) or set `FFMPEG_BINARY` and `FFPROBE_BINARY` to their absolute paths. Nothing was stored. Uploads without `Video` or `Audio` processing do not need FFmpeg.
+
+### "The installed FFmpeg has no [...] encoder."
+
+Your FFmpeg build lacks the encoder for the codec or format you asked for, such as `libx265` or `libsvtav1`. Install a full build or choose another codec.
+
+### Videos stay "pending"
+
+Processing runs on the queue. Start a worker for the configured connection and queue (`php artisan queue:work --queue=media --timeout=3600`), or set `processing.sync` to `true`. A worker's `--timeout` should not be lower than `processing.timeout`.
+
+### An upload is "failed"
+
+Read `$upload->processing['error']`. The stored file is still the original. After fixing the cause, run `php artisan uploader:process --status=failed --apply`.
+
+### "The image has more than 50000000 pixels."
+
+The image is larger than `max_pixels`. Raise the limit, or set it to `null`, if your server has the memory to decode such images.
+
+### "The image size cannot be read, so it cannot be checked against max_pixels."
+
+PHP's `getimagesize()` cannot read the image's width and height, so the file is broken or in a format PHP does not measure (such as AVIF or HEIC on PHP 8.0). Nothing was stored. Set `max_pixels` to `null` to let the image driver decode such files without the limit.
+
+### "The image driver cannot process ..."
+
+The driver cannot read or write that format, such as AVIF with GD on PHP 8.0, or an SVG with `resize()`. Pick another format or switch Intervention Image to Imagick.
+
 ### "Visibility is only available for S3."
 
 `visibility()`, `public()` and `private()` only work on disks that do not use the local driver. Files on local disks have a `null` visibility.
