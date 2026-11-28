@@ -352,6 +352,26 @@ class ImageProcessingTest extends TestCase
         return pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
     }
 
+    public function test_re_encoding_removes_the_photo_metadata(): void
+    {
+        if (! function_exists('exif_read_data')) {
+            $this->markTestSkipped('The exif extension is not loaded.');
+        }
+
+        $this->requiresGd();
+
+        // A JPEG carrying an EXIF block with an orientation tag.
+        $jpeg = (string) file_get_contents((string) $this->image('photo.jpg', 80, 40)->getRealPath());
+        $tiff = 'II*'."\0".pack('V', 8).pack('v', 1).pack('vvVvv', 0x0112, 3, 1, 1, 0).pack('V', 0);
+        $exif = 'Exif'."\0\0".$tiff;
+        $tagged = substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2);
+
+        $upload = Uploader::upload($this->realFile('tagged.jpg', $tagged), ['processing' => Image::make()->compress(80)]);
+        $stored = $this->temporaryFile('stored.jpg', (string) Storage::disk('local')->get($upload->path));
+
+        $this->assertNull(@exif_read_data($stored)['Orientation'] ?? null);
+    }
+
     private function animatedGif(): string
     {
         // Two 1×1 frames, each with a graphic control extension.
