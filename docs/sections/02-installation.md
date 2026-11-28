@@ -7,7 +7,9 @@ Install the package with Composer. Laravel discovers the service provider automa
 - PHP 8.3, 8.4 or 8.5
 - Laravel 13.0 or newer within 13.x
 - `pharaonic/laravel-readable` 13.x and `intervention/image` 4.x (installed automatically)
-- The GD or Imagick extension, only to generate thumbnails (GD by default)
+- The GD or Imagick extension, only for thumbnails and image processing (GD by default)
+- The `exif` extension, only to apply the EXIF orientation of photos
+- FFmpeg and FFprobe, only for video and audio processing, with a queue worker unless processing is synchronous
 - `league/flysystem-aws-s3-v3`, only to store files on S3
 
 ### Composer Installation
@@ -18,13 +20,13 @@ composer require pharaonic/laravel-uploader
 
 ### Run Migrations
 
-The package loads its migration automatically, so `migrate` creates the `uploads` table.
+The package loads its migrations automatically, so `migrate` creates the `uploads` table.
 
 ```bash title="Terminal" no-line-numbers
 php artisan migrate
 ```
 
-To copy the migration into `database/migrations` instead, publish it:
+To copy the migrations into `database/migrations` instead, publish them:
 
 ```bash title="Terminal" no-line-numbers
 php artisan vendor:publish --tag=uploader-migrations
