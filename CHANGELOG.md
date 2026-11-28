@@ -12,7 +12,7 @@ All notable changes to this project will be documented in this file.
 
 - A new cover for the package page and the README.
 
-## 13.2.0 - Unreleased
+## 13.2.0 - 2026-11-28
 
 ### Added
 
