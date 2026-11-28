@@ -325,3 +325,22 @@ test('webp animation is read from its chunks', function () {
     $this->assertTrue($processor->animated($animated, 'image/webp'));
     $this->assertFalse($processor->animated($static, 'image/webp'));
 });
+
+test('re-encoding removes the photo metadata', function () {
+    if (! function_exists('exif_read_data')) {
+        $this->markTestSkipped('The exif extension is not loaded.');
+    }
+
+    $this->requiresGd();
+
+    // A JPEG carrying an EXIF block with an orientation tag.
+    $jpeg = (string) file_get_contents((string) $this->image('photo.jpg', 80, 40)->getRealPath());
+    $tiff = 'II*'."\0".pack('V', 8).pack('v', 1).pack('vvVvv', 0x0112, 3, 1, 1, 0).pack('V', 0);
+    $exif = 'Exif'."\0\0".$tiff;
+    $tagged = substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2);
+
+    $upload = Uploader::upload($this->realFile('tagged.jpg', $tagged), ['processing' => Image::make()->compress(80)]);
+    $stored = $this->temporaryFile('stored.jpg', (string) Storage::disk('local')->get($upload->path));
+
+    $this->assertNull(@exif_read_data($stored)['Orientation'] ?? null);
+});
