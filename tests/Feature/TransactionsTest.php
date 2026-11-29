@@ -2,6 +2,8 @@
 
 namespace Pharaonic\Laravel\Uploader\Tests\Feature;
 
+use Closure;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Pharaonic\Laravel\Uploader\Support\Transactions;
 use Pharaonic\Laravel\Uploader\Tests\TestCase;
@@ -109,5 +111,57 @@ class TransactionsTest extends TestCase
         DB::rollBack();
 
         $this->assertSame(['released:rollback'], $this->calls);
+    }
+
+    /**
+     * Lower the level the way a failed commit does: no transaction event fires.
+     */
+    private function dropLevelSilently(bool $endOutermost): void
+    {
+        $connection = DB::connection();
+
+        if ($endOutermost) {
+            $connection->getPdo()->rollBack();
+        }
+
+        Closure::bind(fn () => $this->transactions = max(0, $this->transactions - 1), $connection, Connection::class)();
+    }
+
+    public function test_callbacks_of_a_transaction_ended_without_an_event_never_reach_a_later_commit(): void
+    {
+        DB::beginTransaction();
+        $this->register('stale');
+        $this->dropLevelSilently(true);
+        $this->assertSame(0, DB::transactionLevel());
+
+        DB::transaction(function () {
+            $this->register('fresh');
+        });
+
+        $this->assertSame(['stale:rollback', 'fresh:commit'], $this->calls);
+    }
+
+    public function test_callbacks_of_a_savepoint_ended_without_an_event_are_discarded(): void
+    {
+        DB::transaction(function () {
+            DB::beginTransaction();
+            $this->register('stale');
+            $this->dropLevelSilently(false);
+
+            $this->register('outer');
+        });
+
+        $this->assertSame(['stale:rollback', 'outer:commit'], $this->calls);
+    }
+
+    public function test_commit_callbacks_outside_a_transaction_discard_stale_ones_first(): void
+    {
+        DB::beginTransaction();
+        $this->register('stale');
+        $this->dropLevelSilently(true);
+
+        $this->register('now');
+
+        $this->assertSame(['stale:rollback', 'now:commit'], $this->calls);
     }
 }
