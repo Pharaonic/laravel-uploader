@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 8.1.1 - Unreleased
+
+### Fixed
+
+- After-commit work (file deletions, processing jobs, rollback clean-ups) registered in a transaction that ended without a transaction event, as Laravel does when a commit fails, no longer runs in a later, unrelated transaction. It is discarded as rolled back once a transaction begins, commits or rolls back at that level or below.
+
 ## 8.1.0 - 2026-11-28
 
 ### Added
