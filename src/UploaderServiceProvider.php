@@ -3,6 +3,7 @@
 namespace Pharaonic\Laravel\Uploader;
 
 use Composer\InstalledVersions;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Console\AboutCommand;
@@ -48,6 +49,7 @@ class UploaderServiceProvider extends ServiceProvider
 
         Upload::observe(UploadObserver::class);
 
+        Event::listen(TransactionBeginning::class, fn (TransactionBeginning $event) => Support\Resolve::make(Support\Transactions::class)->began($event));
         Event::listen(TransactionCommitted::class, fn (TransactionCommitted $event) => Support\Resolve::make(Support\Transactions::class)->committed($event));
         Event::listen(TransactionRolledBack::class, fn (TransactionRolledBack $event) => Support\Resolve::make(Support\Transactions::class)->rolledBack($event));
 
