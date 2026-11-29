@@ -109,6 +109,10 @@ The job carries only the upload id, and the options are stored on the upload, so
 
 With `synchronous()` or `sync`, processing runs before `upload()` returns. If it fails, the upload and its files are deleted and the exception is thrown.
 
+:::warning Synchronous processing inside a transaction
+Synchronous processing runs inside the caller's transaction when `upload()` is called in one, so the transaction stays open, with its row locks, for as long as FFmpeg runs. Other writes to the locked rows wait, and on MySQL they fail once `innodb_lock_wait_timeout` (50 seconds by default) passes. Keep video and audio on the queue, or upload before opening the transaction.
+:::
+
 If the queue refuses the job, the upload is marked `failed` and the exception is reported.
 
 ### Retrying
