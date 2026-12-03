@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Concerns;
 
 use Illuminate\Filesystem\FilesystemAdapter;
