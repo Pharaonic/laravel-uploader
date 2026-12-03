@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pharaonic\Laravel\Uploader\Processing;
 
 use InvalidArgumentException;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 
 /**
  * Image processing options, applied synchronously while the image is uploaded.
@@ -56,7 +57,7 @@ final class Image
     public function resize(?int $maxWidth = null, ?int $maxHeight = null, bool $upscale = false): self
     {
         if ($maxWidth === null && $maxHeight === null) {
-            throw new InvalidArgumentException('Image resize needs a maximum width or height.');
+            throw new InvalidArgumentException(Messages::get('image_resize'));
         }
 
         self::assertPositive('maximum width', $maxWidth);
@@ -81,7 +82,7 @@ final class Image
     public function compress(int $quality): self
     {
         if ($quality < 1 || $quality > 100) {
-            throw new InvalidArgumentException('Image quality must be between 1 and 100.');
+            throw new InvalidArgumentException(Messages::get('image_quality'));
         }
 
         $clone = clone $this;
@@ -102,7 +103,7 @@ final class Image
         $format = strtolower($format) === 'jpeg' ? 'jpg' : strtolower($format);
 
         if (! in_array($format, self::FORMATS, true)) {
-            throw new InvalidArgumentException('Unsupported image format ['.$format.']; use one of: '.implode(', ', self::FORMATS).'.');
+            throw new InvalidArgumentException(Messages::get('image_format', ['format' => $format, 'formats' => implode(', ', self::FORMATS)]));
         }
 
         $clone = clone $this;
@@ -186,7 +187,7 @@ final class Image
     private static function assertPositive(string $name, ?int $value): void
     {
         if ($value !== null && $value < 1) {
-            throw new InvalidArgumentException('The '.$name.' must be at least 1.');
+            throw new InvalidArgumentException(Messages::get('image_minimum', ['name' => $name]));
         }
     }
 }

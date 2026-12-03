@@ -7,6 +7,7 @@ namespace Pharaonic\Laravel\Uploader\Processing;
 use Illuminate\Support\Facades\Config;
 use InvalidArgumentException;
 use Pharaonic\Laravel\Uploader\Exceptions\ProcessingUnavailableException;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use RuntimeException;
 
 /**
@@ -85,7 +86,7 @@ class Ffmpeg
         $data = json_decode($output, true);
 
         if (! is_array($data) || ! is_array($data['format'] ?? null)) {
-            throw new RuntimeException('FFprobe could not read the media file.');
+            throw new RuntimeException(Messages::get('ffprobe_unreadable'));
         }
 
         $streams = [];
@@ -208,7 +209,7 @@ class Ffmpeg
         $err = self::pipe($pipes, 2);
 
         if (! is_resource($process) || ! is_resource($stdin) || ! is_resource($out) || ! is_resource($err)) {
-            throw new RuntimeException('Unable to start '.basename($resolved).'.');
+            throw new RuntimeException(Messages::get('binary_start', ['binary' => basename($resolved)]));
         }
 
         fclose($stdin);
@@ -242,7 +243,7 @@ class Ffmpeg
                 fclose($err);
                 proc_close($process);
 
-                throw new RuntimeException(basename($resolved).' timed out after '.$timeout.' seconds.');
+                throw new RuntimeException(Messages::get('binary_timeout', ['binary' => basename($resolved), 'seconds' => $timeout]));
             }
 
             $read = [$out, $err];
@@ -256,11 +257,11 @@ class Ffmpeg
         proc_close($process);
 
         if ($exitCode !== 0 && str_contains($stderr, 'exceeds specified max pixel count')) {
-            throw new InvalidArgumentException('The video frames have more than '.self::maxPixels().' pixels.');
+            throw new InvalidArgumentException(Messages::get('video_frames_too_large', ['max' => (string) self::maxPixels()]));
         }
 
         if ($exitCode !== 0) {
-            throw new RuntimeException(basename($resolved).' failed: '.$this->clean($stderr));
+            throw new RuntimeException(Messages::get('binary_failed', ['binary' => basename($resolved), 'error' => $this->clean($stderr)]));
         }
 
         return $stdout;
@@ -324,7 +325,7 @@ class Ffmpeg
     private function clean(string $stderr): string
     {
         $lines = array_values(array_filter(array_map('trim', explode("\n", $stderr)), fn (string $line) => $line !== ''));
-        $message = $lines === [] ? 'unknown error' : implode(' ', array_slice($lines, -3));
+        $message = $lines === [] ? Messages::get('binary_unknown_error') : implode(' ', array_slice($lines, -3));
         $message = (string) preg_replace('#file:\S+#', 'file:<input>', $message);
 
         return substr(str_replace(sys_get_temp_dir(), '<tmp>', $message), 0, 500);
