@@ -23,6 +23,7 @@ use Intervention\Image\Interfaces\DriverInterface;
 use Intervention\Image\Interfaces\EncoderInterface;
 use InvalidArgumentException;
 use Pharaonic\Laravel\Uploader\Exceptions\ProcessingUnavailableException;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use RuntimeException;
 
 /**
@@ -67,7 +68,7 @@ class ImageProcessor
     public function assertWritable(string $format): void
     {
         if (! $this->supports($format, false)) {
-            throw ProcessingUnavailableException::unsupportedImage('the '.$format.' format');
+            throw ProcessingUnavailableException::unsupportedImageFormat($format);
         }
     }
 
@@ -88,11 +89,11 @@ class ImageProcessor
         $size = @getimagesize($path);
 
         if ($size === false || $size[0] < 1 || $size[1] < 1) {
-            throw new InvalidArgumentException('The image size cannot be read, so it cannot be checked against max_pixels.');
+            throw new InvalidArgumentException(Messages::get('image_size_unreadable'));
         }
 
         if ((int) $max < $size[0] * $size[1]) {
-            throw new InvalidArgumentException('The image has more than '.(int) $max.' pixels.');
+            throw new InvalidArgumentException(Messages::get('image_too_large', ['max' => (int) $max]));
         }
     }
 
@@ -300,7 +301,7 @@ class ImageProcessor
         } catch (NotSupportedException|EncoderException $e) {
             @unlink($temporary);
 
-            throw ProcessingUnavailableException::unsupportedImage('the '.$format.' format');
+            throw ProcessingUnavailableException::unsupportedImageFormat($format);
         }
 
         return ['path' => $temporary, 'extension' => $format];
@@ -400,7 +401,7 @@ class ImageProcessor
         $temporary = tempnam(sys_get_temp_dir(), 'pharaonic-image-');
 
         if ($temporary === false) {
-            throw new RuntimeException('Unable to create a temporary image file.');
+            throw new RuntimeException(Messages::get('image_temporary'));
         }
 
         return $temporary;

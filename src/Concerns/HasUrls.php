@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Pharaonic\Laravel\Uploader\Facades\Uploader;
 use Pharaonic\Laravel\Uploader\Support\Disposition;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use RuntimeException;
 
 trait HasUrls
@@ -65,7 +66,7 @@ trait HasUrls
     public function temporaryUrl(?int $expire = null)
     {
         if (! $this->providesTemporaryUrls()) {
-            throw new RuntimeException('The driver '.$this->disk.' does not support temporary URLs.');
+            throw new RuntimeException(Messages::get('temporary_url', ['disk' => $this->disk]));
         }
 
         $minutes = $expire ?? Uploader::options()['expire'] ?? 30;

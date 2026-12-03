@@ -8,14 +8,15 @@ use Illuminate\Support\Facades\Storage;
 use Pharaonic\Laravel\Uploader\Actions\DeleteFile;
 use Pharaonic\Laravel\Uploader\Models\Upload;
 
+/**
+ * @internal
+ */
 class UploadObserver
 {
     /**
      * Handle the Upload "updated" event.
-     *
-     * @return void
      */
-    public function updated(Upload $upload)
+    public function updated(Upload $upload): void
     {
         if ($upload->wasChanged('visibility') && $upload->visibility !== null) {
             Storage::disk($upload->disk)->setVisibility($upload->path, $upload->visibility);
@@ -24,10 +25,8 @@ class UploadObserver
 
     /**
      * Handle the Upload "deleted" event: the file goes only once the row is gone.
-     *
-     * @return void
      */
-    public function deleted(Upload $upload)
+    public function deleted(Upload $upload): void
     {
         (new DeleteFile)->handle($upload);
     }
