@@ -19,23 +19,29 @@ use Pharaonic\Laravel\Uploader\Processing\Image;
 use Pharaonic\Laravel\Uploader\Processing\ImageProcessor;
 use Pharaonic\Laravel\Uploader\Processing\MediaProcessor;
 use Pharaonic\Laravel\Uploader\Processing\Video;
+use Pharaonic\Laravel\Uploader\Support\Events;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use Pharaonic\Laravel\Uploader\Support\Resolve;
 use Pharaonic\Laravel\Uploader\Support\Transactions;
 use ReflectionClass;
 use Throwable;
 
+/**
+ * Stores an upload: its file, record, thumbnail and processing.
+ *
+ * @internal
+ */
 class CreateFile
 {
     /**
      * Handle the action.
      *
      * @param  array<mixed>  $options
-     * @return Upload
      *
      * @throws InvalidArgumentException if an option is invalid or does not fit the file.
      * @throws ProcessingUnavailableException if requested processing cannot run here.
      */
-    public function handle(UploadedFile $file, array $options = [])
+    public function handle(UploadedFile $file, array $options = []): Upload
     {
         $mime = (string) $file->getMimeType();
         $processing = $this->processingOptions($options, $mime);
@@ -85,6 +91,25 @@ class CreateFile
         $visibility = $this->visibility($disk, $options);
         $path = $this->path($options);
 
+        // The thumbnail's record and this one are written together or not at all;
+        // the stored files are deleted if the transaction rolls back.
+        /** @var Upload $upload */
+        $upload = (new Upload)->getConnection()->transaction(function () use ($file, $mime, $options, $attributes, $thumbnail, $disk, $visibility, $path) {
+            return $this->storeRecord($file, $mime, $options, $attributes, $thumbnail, $disk, $visibility, $path);
+        });
+
+        return $upload;
+    }
+
+    /**
+     * Store the file, its thumbnail and its record, inside store()'s transaction.
+     *
+     * @param  array<mixed>  $options
+     * @param  array<string, mixed>  $attributes
+     * @param  array{ratio: bool, width: int|null, height: int|null}|null  $thumbnailOptions
+     */
+    private function storeRecord(UploadedFile $file, string $mime, array $options, array $attributes, ?array $thumbnailOptions, string $disk, ?string $visibility, string $path): Upload
+    {
         $hash = $this->generateHash($file);
         $name = $hash.'.'.$file->extension();
 
@@ -93,11 +118,18 @@ class CreateFile
             'visibility' => $visibility,
         ]));
 
-        if ($thumbnail !== null) {
+        $this->transactions()->afterRollback(
+            (new Upload)->getConnection(),
+            fn () => Storage::disk($disk)->delete($path.$name)
+        );
+
+        $thumbnail = null;
+
+        if ($thumbnailOptions !== null) {
             unset($options['thumbnail']);
 
             try {
-                $thumbnail = $this->uploadThumbnail($file, $thumbnail, $options);
+                $thumbnail = $this->uploadThumbnail($file, $thumbnailOptions, $options);
             } catch (Throwable $e) {
                 Storage::disk($disk)->delete($path.$name);
 
@@ -121,16 +153,11 @@ class CreateFile
         try {
             $upload->save();
         } catch (Throwable $e) {
+            // The thumbnail's record and file go with the transaction's rollback.
             Storage::disk($disk)->delete($path.$name);
-            $thumbnail?->delete();
 
             throw $e;
         }
-
-        $this->transactions()->afterRollback(
-            $upload->getConnection(),
-            fn () => Storage::disk($disk)->delete($path.$name)
-        );
 
         return $upload;
     }
@@ -147,7 +174,7 @@ class CreateFile
 
         if (! $processor->readable($mime)) {
             if ($image->edits() || $data['thumbnail'] !== false) {
-                throw ProcessingUnavailableException::unsupportedImage('['.$mime.'] files');
+                throw ProcessingUnavailableException::unsupportedImageType($mime);
             }
 
             return $this->store($file, $mime, $options);
@@ -179,20 +206,20 @@ class CreateFile
             $name = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME).'.'.$edited['extension'];
             $editedFile = new UploadedFile($edited['path'], $name, null, null, true);
 
-            $original = $data['preserve_original'] ? $this->store($file, $mime, $options) : null;
+            // The original and the processed image are stored together or not at all.
+            /** @var Upload $upload */
+            $upload = (new Upload)->getConnection()->transaction(function () use ($data, $file, $mime, $options, $editedFile, $withThumbnail, $processing, $edited) {
+                $original = $data['preserve_original'] ? $this->store($file, $mime, $options) : null;
 
-            try {
                 return $this->store($editedFile, (string) $editedFile->getMimeType(), $withThumbnail, [
                     'original_id' => $original?->id,
                     'status' => Upload::STATUS_COMPLETED,
                     'processing' => $processing,
                     'metadata' => $this->imageMetadata($edited['path'], false),
                 ]);
-            } catch (Throwable $e) {
-                $original?->delete();
+            });
 
-                throw $e;
-            }
+            return $upload;
         } finally {
             @unlink($edited['path']);
         }
@@ -219,6 +246,11 @@ class CreateFile
         if (is_string($options['path'] ?? null) && $options['path'] !== '') {
             // The thumbnail made on the queue goes under the same `path` option.
             $processing['path'] = $options['path'];
+        }
+
+        if (! Resolve::make(Events::class)->enabled()) {
+            // Uploaded with events off: its processing, even on the queue, dispatches none.
+            $processing['events'] = false;
         }
 
         $upload = $this->store($file, $mime, $options, [
@@ -270,11 +302,11 @@ class CreateFile
         }
 
         if (! $processing instanceof Image && ! $processing instanceof Video && ! $processing instanceof Audio) {
-            throw new InvalidArgumentException('The processing option must be an Image, Video or Audio instance.');
+            throw new InvalidArgumentException(Messages::get('processing_type'));
         }
 
         if (isset($options['thumbnail'])) {
-            throw new InvalidArgumentException('Use either the thumbnail option or processing options, not both.');
+            throw new InvalidArgumentException(Messages::get('processing_and_thumbnail'));
         }
 
         $type = strtok($mime, '/');
@@ -284,7 +316,7 @@ class CreateFile
 
         if (! $fits) {
             throw new InvalidArgumentException(
-                (new ReflectionClass($processing))->getShortName().' processing does not apply to a ['.$mime.'] file.'
+                Messages::get('processing_mismatch', ['type' => (new ReflectionClass($processing))->getShortName(), 'mime' => $mime])
             );
         }
 
@@ -293,10 +325,8 @@ class CreateFile
 
     /**
      * Generate a new Hash.
-     *
-     * @return string
      */
-    protected function generateHash(UploadedFile $file)
+    protected function generateHash(UploadedFile $file): string
     {
         $hash = Str::random(27).pathinfo($file->hashName(), PATHINFO_FILENAME);
 
@@ -382,7 +412,7 @@ class CreateFile
         $height = isset($thumbnail['height']) && is_numeric($thumbnail['height']) ? (int) $thumbnail['height'] : null;
 
         if (! $width && ! $height) {
-            throw new InvalidArgumentException('You have to set width or height thumbnail\'s option.');
+            throw new InvalidArgumentException(Messages::get('thumbnail_size'));
         }
 
         return [
@@ -397,9 +427,8 @@ class CreateFile
      *
      * @param  array{ratio: bool, width: int|null, height: int|null}  $thumbnail
      * @param  array<mixed>  $options
-     * @return Upload
      */
-    protected function uploadThumbnail(UploadedFile $file, array $thumbnail, array $options = [])
+    protected function uploadThumbnail(UploadedFile $file, array $thumbnail, array $options = []): Upload
     {
         $image = (new ImageProcessor)->thumbnail((string) $file->getRealPath(), (string) $file->extension(), $thumbnail);
 
