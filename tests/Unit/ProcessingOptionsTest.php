@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Pharaonic\Laravel\Uploader\Processing\Audio;
 use Pharaonic\Laravel\Uploader\Processing\Image;
 use Pharaonic\Laravel\Uploader\Processing\Video;
