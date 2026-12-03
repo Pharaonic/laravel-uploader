@@ -9,6 +9,12 @@ return [
     'disk' => env('FILESYSTEM_DISK', env('FILESYSTEM_DRIVER', 'local')),
 
     /**
+     * Dispatch the package's events (UploadProcessed, UploadProcessingFailed).
+     * Uploader::withoutEvents() suppresses them for one piece of work.
+     */
+    'events' => true,
+
+    /**
      * Base path of the uploaded files on the disk.
      */
     'path' => '/',

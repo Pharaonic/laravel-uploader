@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Pharaonic\Laravel\Uploader\Processing;
 
 use InvalidArgumentException;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 
 /**
  * Video processing options, run by FFmpeg after the original is stored.
@@ -117,11 +118,11 @@ final class Video
     public function thumbnail(?float $at = null, ?int $width = null): self
     {
         if ($at !== null && $at < 0) {
-            throw new InvalidArgumentException('The thumbnail time cannot be negative.');
+            throw new InvalidArgumentException(Messages::get('video_thumbnail_time'));
         }
 
         if ($width !== null && $width < 1) {
-            throw new InvalidArgumentException('The thumbnail width must be at least 1.');
+            throw new InvalidArgumentException(Messages::get('video_thumbnail_width'));
         }
 
         $clone = clone $this;
@@ -153,12 +154,12 @@ final class Video
     public function resize(?int $maxWidth = null, ?int $maxHeight = null): self
     {
         if ($maxWidth === null && $maxHeight === null) {
-            throw new InvalidArgumentException('Video resize needs a maximum width or height.');
+            throw new InvalidArgumentException(Messages::get('video_resize'));
         }
 
         foreach (['maximum width' => $maxWidth, 'maximum height' => $maxHeight] as $name => $value) {
             if ($value !== null && $value < 2) {
-                throw new InvalidArgumentException('The video '.$name.' must be at least 2.');
+                throw new InvalidArgumentException(Messages::get('video_minimum', ['name' => $name]));
             }
         }
 
@@ -179,7 +180,7 @@ final class Video
     public function compress(int $crf): self
     {
         if ($crf < 0 || $crf > 63) {
-            throw new InvalidArgumentException('The CRF must be between 0 and 63.');
+            throw new InvalidArgumentException(Messages::get('video_crf'));
         }
 
         $clone = clone $this;
@@ -198,7 +199,7 @@ final class Video
         $codec = strtolower($codec);
 
         if (! isset(self::MAX_CRF[$codec])) {
-            throw new InvalidArgumentException('Unsupported video codec ['.$codec.']; use one of: '.implode(', ', array_keys(self::MAX_CRF)).'.');
+            throw new InvalidArgumentException(Messages::get('video_codec', ['codec' => $codec, 'codecs' => implode(', ', array_keys(self::MAX_CRF))]));
         }
 
         $clone = clone $this;
@@ -217,7 +218,7 @@ final class Video
         $format = strtolower($format);
 
         if (! isset(self::CONTAINERS[$format])) {
-            throw new InvalidArgumentException('Unsupported video format ['.$format.']; use one of: '.implode(', ', array_keys(self::CONTAINERS)).'.');
+            throw new InvalidArgumentException(Messages::get('video_format', ['format' => $format, 'formats' => implode(', ', array_keys(self::CONTAINERS))]));
         }
 
         $clone = clone $this;
@@ -234,7 +235,7 @@ final class Video
     public function bitrate(int $kilobits): self
     {
         if ($kilobits < 1) {
-            throw new InvalidArgumentException('The video bitrate must be at least 1 kbit/s.');
+            throw new InvalidArgumentException(Messages::get('video_bitrate'));
         }
 
         $clone = clone $this;
@@ -251,7 +252,7 @@ final class Video
     public function frameRate(float $fps): self
     {
         if ($fps < 1 || $fps > 240) {
-            throw new InvalidArgumentException('The frame rate must be between 1 and 240.');
+            throw new InvalidArgumentException(Messages::get('video_frame_rate'));
         }
 
         $clone = clone $this;
@@ -326,15 +327,15 @@ final class Video
     public function validate(): self
     {
         if ($this->crf !== null && $this->bitrate !== null) {
-            throw new InvalidArgumentException('A video is compressed either by CRF or by bitrate, not both.');
+            throw new InvalidArgumentException(Messages::get('video_crf_or_bitrate'));
         }
 
         if ($this->codec !== null && $this->format !== null && ! in_array($this->codec, self::CONTAINERS[$this->format], true)) {
-            throw new InvalidArgumentException('The '.$this->format.' format does not support the '.$this->codec.' codec.');
+            throw new InvalidArgumentException(Messages::get('video_format_codec', ['format' => (string) $this->format, 'codec' => $this->codec]));
         }
 
         if ($this->codec !== null && $this->crf !== null && $this->crf > self::MAX_CRF[$this->codec]) {
-            throw new InvalidArgumentException('The '.$this->codec.' codec accepts a CRF between 0 and '.self::MAX_CRF[$this->codec].'.');
+            throw new InvalidArgumentException(Messages::get('video_codec_crf', ['codec' => $this->codec, 'max' => self::MAX_CRF[$this->codec]]));
         }
 
         return $this;
