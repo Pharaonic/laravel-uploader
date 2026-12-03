@@ -141,6 +141,23 @@ public function handle(UploadProcessed $event): void
 }
 ```
 
+Both events wait for the outermost database transaction to commit, also inside your own transaction, and are not dispatched when it rolls back.
+
+#### Turning events off
+
+Set the `events` option to `false` to dispatch none. To suppress them for one piece of work, wrap it in `Uploader::withoutEvents()`, which returns the callback's result:
+
+```php
+use Pharaonic\Laravel\Uploader\Facades\Uploader;
+use Pharaonic\Laravel\Uploader\Processing\Video;
+
+$upload = Uploader::withoutEvents(function () use ($request) {
+    return upload($request->file('video'), ['processing' => Video::make()->compress()]);
+});
+```
+
+The upload remembers it: its processing dispatches no event, even when it runs later on the queue. Scopes nest, end even when the callback throws, and do not affect Laravel's own events or other packages' events.
+
 :::warning Security
 FFmpeg runs without a shell, with argument arrays only. It reads uploads only through the `file` protocol and a fixed list of demuxers, so a crafted file cannot make it open playlists, network URLs or other local files. Commands stop after the `ffmpeg.timeout` seconds.
 :::

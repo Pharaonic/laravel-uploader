@@ -16,10 +16,12 @@ The package is auto-discovered and loads its migrations, so `php artisan migrate
 ```bash
 php artisan vendor:publish --tag=uploader-config   # config/pharaonic/uploader.php
 php artisan vendor:publish --tag=uploader-migrations
+php artisan vendor:publish --tag=uploader-translations  # lang/vendor/uploader (English and Arabic)
 ```
 
 ```php
 'disk' => env('FILESYSTEM_DISK', env('FILESYSTEM_DRIVER', 'local')),
+'events' => true,           // false: no UploadProcessed or UploadProcessingFailed
 'path' => '/',              // base directory on the disk
 'expire' => 30,             // temporary URL lifetime, in minutes
 'visibility' => 'private',  // new files on disks that are not local
@@ -161,6 +163,8 @@ Event::listen(UploadProcessed::class, fn (UploadProcessed $event) => $event->upl
 Event::listen(UploadProcessingFailed::class, fn (UploadProcessingFailed $event) => logger($event->message));
 ```
 
+Both events are dispatched once the outermost transaction commits, and not when it rolls back. `Uploader::withoutEvents(fn () => upload($file, ['processing' => Video::make()]))` returns the callback's result and dispatches neither event for the work done inside, including the queued processing of an upload made there; scopes nest. The `events` option turns them off everywhere.
+
 ```bash
 php artisan queue:work --queue=media --timeout=3600
 php artisan uploader:process                     # list pending, failed and abandoned uploads
@@ -177,6 +181,7 @@ php artisan uploader:process --status=failed --apply
 - `info('details')` returns SVG contents; inline SVG only from trusted sources.
 - Asking for `Video` or `Audio` processing without FFmpeg or FFprobe, or with an encoder the build lacks, throws `ProcessingUnavailableException` before anything is stored. Uploads without processing never need FFmpeg.
 - Images over `max_pixels`, or whose size cannot be read, throw `InvalidArgumentException` before they are stored.
+- Exception messages and `uploader:process` output are translated (`uploader::messages.*`, English and Arabic) and follow the application locale; match on exception classes, not on message text.
 - Changing `uri` or `controller` needs `php artisan route:clear` after `route:cache`, and changes every local file URL already shared.
 
 ## Testing
