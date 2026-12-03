@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Pharaonic\Laravel\Uploader\Facades\Uploader;
 use Pharaonic\Laravel\Uploader\Models\Upload;
+use Pharaonic\Laravel\Uploader\Processing\Image;
 
 beforeEach(function () {
     Storage::fake('local');
@@ -96,4 +97,49 @@ test('a record that cannot be saved leaves no file or thumbnail', function () {
 
     $this->assertSame([], Storage::disk('local')->allFiles());
     $this->assertSame(0, Upload::query()->count());
+});
+
+test('a failed related deletion keeps the upload and every file', function () {
+    $upload = Uploader::upload($this->image('photo.jpg'), ['thumbnail' => ['width' => 100]]);
+    $thumbnail = $upload->thumbnail;
+    $this->assertInstanceOf(Upload::class, $thumbnail);
+
+    Upload::deleting(function (Upload $deleting) use ($thumbnail) {
+        if ($deleting->id === $thumbnail->id) {
+            throw new RuntimeException('thumbnail locked');
+        }
+    });
+
+    try {
+        $upload->delete();
+        $this->fail('The deletion should fail.');
+    } catch (RuntimeException $e) {
+        $this->assertSame('thumbnail locked', $e->getMessage());
+    }
+
+    // The upload row's deletion rolled back with its thumbnail's.
+    $this->assertSame(2, Upload::query()->count());
+    Storage::disk('local')->assertExists($upload->path);
+    Storage::disk('local')->assertExists($thumbnail->path);
+});
+
+test('a failed processed image keeps no preserved original', function () {
+    $this->requiresGd();
+    Upload::creating(function (Upload $creating) {
+        if ($creating->original_id !== null) {
+            throw new RuntimeException('cannot save');
+        }
+    });
+
+    try {
+        Uploader::upload($this->image('photo.jpg'), [
+            'processing' => Image::make()->resize(maxWidth: 200)->preserveOriginal(),
+        ]);
+        $this->fail('The upload should fail.');
+    } catch (RuntimeException $e) {
+        $this->assertSame('cannot save', $e->getMessage());
+    }
+
+    $this->assertSame(0, Upload::query()->count());
+    $this->assertSame([], Storage::disk('local')->allFiles());
 });
