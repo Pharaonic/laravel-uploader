@@ -7,6 +7,7 @@ namespace Pharaonic\Laravel\Uploader\Http\Controllers;
 use Illuminate\Support\Facades\Storage;
 use Pharaonic\Laravel\Uploader\Facades\Uploader;
 use Pharaonic\Laravel\Uploader\Support\Disposition;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -30,7 +31,7 @@ class UploadController
         $disk = Storage::disk($file->disk);
 
         if (! $disk->exists($file->path)) {
-            throw new NotFoundHttpException('File Not Found.');
+            throw new NotFoundHttpException(Messages::get('not_found'));
         }
 
         return new StreamedResponse(

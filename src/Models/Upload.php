@@ -92,6 +92,19 @@ class Upload extends Model
     ];
 
     /**
+     * Delete the upload with its thumbnail and original records in one transaction.
+     * The files are deleted once the outermost transaction commits.
+     *
+     * @return bool|null
+     */
+    public function delete()
+    {
+        $deleted = $this->getConnection()->transaction(fn () => parent::delete());
+
+        return is_bool($deleted) ? $deleted : null;
+    }
+
+    /**
      * Get readable size.
      *
      * @return string|null
