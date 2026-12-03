@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 6.3.0 - Unreleased
+
+### Added
+
+- The `events` config option (default `true`) and `Uploader::withoutEvents()`, which suppress the package's events for the work done inside the callback, including the queued processing of an upload made there. Scopes nest and end even when the callback throws.
+- English and Arabic translations of every package-owned message (exceptions, the file route's 404 message, `uploader:process` output) under the `uploader` namespace, published with the `uploader-translations` and `pharaonic-translations` tags (also `pharaonic` and `laravel-uploader`). The English text is unchanged.
+
+### Changed
+
+- Behavior change from 6.2.x: the uploader reads `pharaonic.uploader` on every call instead of keeping the values it read first, so a configuration changed during a request or a queue worker's lifetime applies to the next upload.
+- Behavior change from 6.2.x: injecting `Classes\Uploader` resolves the same instance as the facade and the helpers.
+- Behavior change from 6.2.x: an upload and its thumbnail record, and a processed image and its preserved original, are saved in one transaction; deleting an upload deletes its thumbnail and original records in the same transaction.
+- Behavior change from 6.2.x: `UploadProcessingFailed` is dispatched once the outermost transaction commits, and not when it rolls back.
+- Every PHP file declares `strict_types=1`; internal actions and observers have native return types.
+- The helpers file is `src/helpers.php`.
+- The package requires `illuminate/container`, `illuminate/events` and `illuminate/translation`, which it uses directly, and `composer-runtime-api` ^2.0.
+- The upgrade guide is the last docs section; the docs show a request and response of the file route and the `events` option.
+
 ## 6.2.1 - 2026-11-29
 
 ### Fixed

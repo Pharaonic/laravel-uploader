@@ -1,4 +1,19 @@
-## Upgrading
+## Upgrade Guide
+
+### From 6.2
+
+6.3 needs no code changes or migrations. Behavior changes:
+
+- **Configuration is read on every call.** `Uploader::options()`, the default disk, path, visibility and the other options follow `config('pharaonic.uploader')` when it changes during a request or a queue worker's lifetime. Before, the values read the first time were kept for the whole process.
+- **One instance everywhere.** Injecting `Pharaonic\Laravel\Uploader\Classes\Uploader` gives the same instance as the `Uploader` facade and the helpers.
+- **Records are written together.** An upload's thumbnail record and its own, and a processed image and its preserved original, are saved in one database transaction; deleting an upload deletes its thumbnail and original records in the same transaction. The files still follow the commit or rollback.
+- **`UploadProcessingFailed` waits for the commit.** Like `UploadProcessed`, it is dispatched once the outermost transaction commits, and not at all when it rolls back.
+- **Events can be turned off.** The new `events` option (default `true`) and `Uploader::withoutEvents()` suppress the package's events. See [Video & Audio](#video-and-audio).
+- **Messages are translated.** Exception messages, the file route's 404 message and `uploader:process` output come from the `uploader::messages` translation file, in English and Arabic. The English text is unchanged. Publish the files to change them:
+
+```bash title="Terminal" no-line-numbers
+php artisan vendor:publish --tag=uploader-translations
+```
 
 ### From 6.1
 
@@ -41,7 +56,7 @@ When both files exist, `config/pharaonic/uploader.php` wins.
 
 `Pharaonic\Laravel\Uploader\Traits\Urls` and `Traits\Visibility` were removed. If one of your own models used them, switch to the new names:
 
-```php title="app/Models/Attachment.php"
+```php title="app/Attachment.php"
 use Pharaonic\Laravel\Uploader\Concerns\HasUrls;
 use Pharaonic\Laravel\Uploader\Concerns\HasVisibility;
 ```
