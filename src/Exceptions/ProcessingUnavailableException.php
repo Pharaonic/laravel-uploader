@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Exceptions;
 
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use RuntimeException;
 
 /**
@@ -14,16 +17,26 @@ final class ProcessingUnavailableException extends RuntimeException
 {
     public static function missingBinary(string $name, string $binary): self
     {
-        return new self('Media processing needs '.$name.', which was not found at ['.$binary.']. Install it or set pharaonic.uploader.ffmpeg.');
+        return new self(Messages::get('missing_binary', ['name' => $name, 'binary' => $binary]));
     }
 
     public static function missingEncoder(string $encoder): self
     {
-        return new self('The installed FFmpeg has no ['.$encoder.'] encoder.');
+        return new self(Messages::get('missing_encoder', ['encoder' => $encoder]));
     }
 
     public static function unsupportedImage(string $what): self
     {
-        return new self('The image driver cannot process '.$what.'.');
+        return new self(Messages::get('unsupported_image', ['what' => $what]));
+    }
+
+    public static function unsupportedImageFormat(string $format): self
+    {
+        return new self(Messages::get('unsupported_image_format', ['format' => $format]));
+    }
+
+    public static function unsupportedImageType(string $mime): self
+    {
+        return new self(Messages::get('unsupported_image_type', ['mime' => $mime]));
     }
 }
