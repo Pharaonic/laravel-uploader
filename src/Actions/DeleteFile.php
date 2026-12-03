@@ -9,6 +9,9 @@ use Pharaonic\Laravel\Uploader\Models\Upload;
 use Pharaonic\Laravel\Uploader\Support\Resolve;
 use Pharaonic\Laravel\Uploader\Support\Transactions;
 
+/**
+ * @internal
+ */
 class DeleteFile
 {
     /**
@@ -16,10 +19,8 @@ class DeleteFile
      * file once the deletion is committed.
      *
      * A deletion inside a transaction that rolls back keeps every file.
-     *
-     * @return void
      */
-    public function handle(Upload $file)
+    public function handle(Upload $file): void
     {
         if ($file->thumbnail_id !== null && $file->thumbnail instanceof Upload) {
             $file->thumbnail->delete();

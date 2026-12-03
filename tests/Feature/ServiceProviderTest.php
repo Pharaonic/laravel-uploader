@@ -32,6 +32,7 @@ test('it registers the service provider', function () {
 test('it merges the configuration under the canonical key', function () {
     expect(config('pharaonic.uploader'))->toBe([
         'disk' => 'local',
+        'events' => true,
         'path' => '/',
         'expire' => 30,
         'visibility' => 'private',
@@ -49,9 +50,10 @@ test('it keeps the deprecated key in sync', function () {
     expect(config('Pharaonic.uploader'))->toBe(config('pharaonic.uploader'));
 });
 
-test('it publishes the config and migrations with four tags each', function () {
+test('it publishes the config, migrations and translations with four tags each', function () {
     $config = [realpath(__DIR__.'/../../config/uploader.php') => $this->app->configPath('pharaonic/uploader.php')];
     $migrations = [realpath(__DIR__.'/../../database/migrations') => $this->app->databasePath('migrations')];
+    $translations = [realpath(__DIR__.'/../../resources/lang') => lang_path('vendor/uploader')];
 
     foreach (['pharaonic-config', 'uploader-config'] as $tag) {
         expect(normalizePublishPaths(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)))->toBe($config);
@@ -61,8 +63,12 @@ test('it publishes the config and migrations with four tags each', function () {
         expect(normalizePublishPaths(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)))->toBe($migrations);
     }
 
+    foreach (['pharaonic-translations', 'uploader-translations'] as $tag) {
+        expect(normalizePublishPaths(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)))->toBe($translations);
+    }
+
     foreach (['pharaonic', 'laravel-uploader'] as $tag) {
-        expect(normalizePublishPaths(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)))->toBe($config + $migrations);
+        expect(normalizePublishPaths(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)))->toBe($config + $migrations + $translations);
     }
 });
 
