@@ -18,6 +18,9 @@ Both helpers are declared only when no function with the same name exists.
 | `upload(UploadedFile\|string $file, array $options = [])` | Same as the `upload()` helper. | `Upload` |
 | `options()` | The resolved configuration options. | `array` |
 | `route()` | The file route's URI and controller, as read from the configuration. | `Router` |
+| `withoutEvents(callable $callback)` | Run the callback without dispatching the package's events; returns its result. | `mixed` |
+
+The same instance is injected when a class type-hints `Pharaonic\Laravel\Uploader\Classes\Uploader`. Its options are read from the configuration on every call.
 
 ### Upload model
 

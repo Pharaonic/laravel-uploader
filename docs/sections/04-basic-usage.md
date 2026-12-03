@@ -80,7 +80,7 @@ $images = Upload::where('mime', 'like', 'image/%')->latest()->get();
 
 ### Delete an upload
 
-Deleting the model deletes the stored file and its thumbnail.
+Deleting the model deletes its thumbnail and original records in the same transaction, and the stored files once that transaction commits.
 
 ```php
 uploaded($hash)->delete();
