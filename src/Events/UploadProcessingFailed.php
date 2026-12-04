@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Events;
 
 use Pharaonic\Laravel\Uploader\Models\Upload;

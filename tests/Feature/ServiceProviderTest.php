@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Tests\Feature;
 
 use Illuminate\Database\QueryException;
@@ -22,6 +24,7 @@ class ServiceProviderTest extends TestCase
     {
         $this->assertSame([
             'disk' => 'local',
+            'events' => true,
             'path' => '/',
             'expire' => 30,
             'visibility' => 'private',
@@ -40,10 +43,11 @@ class ServiceProviderTest extends TestCase
         $this->assertSame(config('pharaonic.uploader'), config('Pharaonic.uploader'));
     }
 
-    public function test_it_publishes_the_config_and_migrations_with_four_tags_each(): void
+    public function test_it_publishes_the_config_migrations_and_translations_with_four_tags_each(): void
     {
         $config = [realpath(__DIR__.'/../../config/uploader.php') => $this->app->configPath('pharaonic/uploader.php')];
         $migrations = [realpath(__DIR__.'/../../database/migrations') => $this->app->databasePath('migrations')];
+        $translations = [realpath(__DIR__.'/../../resources/lang') => $this->app->resourcePath('lang/vendor/uploader')];
 
         foreach (['pharaonic-config', 'uploader-config'] as $tag) {
             $this->assertSame($config, $this->normalize(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)));
@@ -53,8 +57,12 @@ class ServiceProviderTest extends TestCase
             $this->assertSame($migrations, $this->normalize(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)));
         }
 
+        foreach (['pharaonic-translations', 'uploader-translations'] as $tag) {
+            $this->assertSame($translations, $this->normalize(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)));
+        }
+
         foreach (['pharaonic', 'laravel-uploader'] as $tag) {
-            $this->assertSame($config + $migrations, $this->normalize(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)));
+            $this->assertSame($config + $migrations + $translations, $this->normalize(ServiceProvider::pathsToPublish(UploaderServiceProvider::class, $tag)));
         }
     }
 

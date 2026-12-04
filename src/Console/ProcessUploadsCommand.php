@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Console;
 
 use DateTimeInterface;
@@ -10,6 +12,7 @@ use Illuminate\Support\Facades\Date;
 use Pharaonic\Laravel\Uploader\Jobs\ProcessUpload;
 use Pharaonic\Laravel\Uploader\Models\Upload;
 use Pharaonic\Laravel\Uploader\Processing\MediaProcessor;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use Pharaonic\Laravel\Uploader\Support\Resolve;
 
 class ProcessUploadsCommand extends Command
@@ -42,7 +45,7 @@ class ProcessUploadsCommand extends Command
         $unknown = array_diff($statuses, [Upload::STATUS_PENDING, Upload::STATUS_FAILED, Upload::STATUS_PROCESSING]);
 
         if ($statuses === [] || $unknown !== []) {
-            $this->error('The --status option takes pending, failed and/or processing.');
+            $this->error(Messages::get('command_status'));
 
             return 1;
         }
@@ -57,14 +60,14 @@ class ProcessUploadsCommand extends Command
         $ids = array_values(array_map('intval', array_filter($ids, 'is_numeric')));
 
         if ($ids === []) {
-            $this->info('No uploads to process.');
+            $this->info(Messages::get('command_none'));
 
             return 0;
         }
 
         if (! $this->option('apply')) {
-            $this->info(count($ids).' upload(s) would be queued: '.implode(', ', $ids).'.');
-            $this->line('Run again with --apply to queue them.');
+            $this->info(Messages::get('command_would_queue', ['count' => count($ids), 'ids' => implode(', ', $ids)]));
+            $this->line(Messages::get('command_apply'));
 
             return 0;
         }
@@ -81,7 +84,7 @@ class ProcessUploadsCommand extends Command
             }
         }
 
-        $this->info($queued.' upload(s) queued.');
+        $this->info(Messages::get('command_queued', ['count' => $queued]));
 
         return 0;
     }
