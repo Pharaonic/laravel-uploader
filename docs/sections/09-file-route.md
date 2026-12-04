@@ -12,6 +12,24 @@ The extension in the URL is optional when `extensional` is on: `/file/{hash}.pdf
 route('uploader.file', $upload->hash); // "https://example.com/file/Xb3..."
 ```
 
+### Request and response
+
+```text title="Request" no-copy no-line-numbers
+GET /file/Xb3...q9.pdf HTTP/1.1
+Host: example.com
+```
+
+```text title="Response" no-copy no-line-numbers
+HTTP/1.1 200 OK
+Content-Type: application/pdf
+Content-Disposition: inline; filename=report.pdf
+X-Content-Type-Options: nosniff
+
+%PDF-1.7 ...
+```
+
+A type that can run script, such as `image/svg+xml` or `text/html`, gets `Content-Disposition: attachment; filename=...` instead. An unknown hash, or a file missing from the disk, returns `404 Not Found` with Laravel's normal error response; the message (`File Not Found.`) is translated.
+
 ### Response headers
 
 | Header | Value |

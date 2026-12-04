@@ -27,15 +27,19 @@
     },
     "require": {
         "php": ">=8.2 <8.5",
+        "composer-runtime-api": "^2.0",
         "illuminate/bus": "^11.0",
         "illuminate/console": "^11.0",
+        "illuminate/container": "^11.0",
         "illuminate/contracts": "^11.0",
         "illuminate/database": "^11.0",
+        "illuminate/events": "^11.0",
         "illuminate/filesystem": "^11.0",
         "illuminate/http": "^11.0",
         "illuminate/queue": "^11.0",
         "illuminate/routing": "^11.0",
         "illuminate/support": "^11.0",
+        "illuminate/translation": "^11.0",
         "intervention/image": "^2.7",
         "pharaonic/laravel-readable": "^11.0"
     },
@@ -56,7 +60,7 @@
             "Pharaonic\\Laravel\\Uploader\\": "src/"
         },
         "files": [
-            "src/Helpers.php"
+            "src/helpers.php"
         ]
     },
     "autoload-dev": {
