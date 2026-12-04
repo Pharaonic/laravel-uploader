@@ -38,7 +38,7 @@ Two behaviors change:
 
 ### From 4.x
 
-The `13.x` line runs on Laravel 13 with PHP 8.3, 8.4 or 8.5. Most applications upgrade without code changes; check the points below.
+The `13.x` line runs on Laravel 13 with PHP 8.3, 8.4, 8.5 or 8.6. Most applications upgrade without code changes; check the points below.
 
 #### Database
 
