@@ -1,6 +1,6 @@
 ## Laravel Uploader (pharaonic/laravel-uploader)
 
-Stores uploaded files on any Laravel disk under a random 67-character hash, records each one as an `Upload` model in the `uploads` table, and gives it the right URL, an optional thumbnail, S3 visibility, and image, video and audio processing. Use the `uploader-development` skill for the full API.
+Stores uploaded files on any Laravel disk under a random 67-character hash, records each one as an `Upload` model in the `uploads` table, and gives it the right URL, an optional thumbnail, S3 visibility, and image, video and audio processing. The `uploader-development` skill holds the full API; it is a Boost 2 addition, and Boost 1, the release for Laravel 10, installs this guideline only.
 
 ### Conventions
 
