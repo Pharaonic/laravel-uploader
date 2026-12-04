@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Processing;
 
 use Exception;
@@ -20,6 +22,8 @@ use Pharaonic\Laravel\Uploader\Events\UploadProcessed;
 use Pharaonic\Laravel\Uploader\Events\UploadProcessingFailed;
 use Pharaonic\Laravel\Uploader\Exceptions\ProcessingUnavailableException;
 use Pharaonic\Laravel\Uploader\Models\Upload;
+use Pharaonic\Laravel\Uploader\Support\Events;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 use Pharaonic\Laravel\Uploader\Support\Resolve;
 use Pharaonic\Laravel\Uploader\Support\Transactions;
 use RuntimeException;
@@ -96,7 +100,7 @@ class MediaProcessor
 
         if ($options instanceof Video) {
             if (! isset($metadata['width'])) {
-                throw new InvalidArgumentException('The file has no video stream.');
+                throw new InvalidArgumentException(Messages::get('video_stream_missing'));
             }
 
             $this->assertFramePixels($probe);
@@ -110,7 +114,7 @@ class MediaProcessor
             }
         } else {
             if (! isset($metadata['audio_codec'])) {
-                throw new InvalidArgumentException('The file has no audio stream.');
+                throw new InvalidArgumentException(Messages::get('audio_stream_missing'));
             }
 
             $this->audioPlan($options, $extension);
@@ -198,9 +202,26 @@ class MediaProcessor
 
         if ($updated > 0) {
             $upload->refresh();
+            $dispatch = $this->dispatchesEvents($upload);
 
-            Event::dispatch(new UploadProcessingFailed($upload, $message));
+            // Only once the failure is committed: a rolled back one never happened.
+            Resolve::make(Transactions::class)->afterCommit($upload->getConnection(), function () use ($dispatch, $upload, $message) {
+                if ($dispatch) {
+                    Event::dispatch(new UploadProcessingFailed($upload, $message));
+                }
+            });
         }
+    }
+
+    /**
+     * Determine whether the events of this upload's processing are dispatched:
+     * the `events` switch and withoutEvents() scopes, now and when it was uploaded.
+     */
+    private function dispatchesEvents(Upload $upload): bool
+    {
+        $processing = is_array($upload->processing) ? $upload->processing : [];
+
+        return ($processing['events'] ?? true) !== false && Resolve::make(Events::class)->enabled();
     }
 
     /**
@@ -277,7 +298,7 @@ class MediaProcessor
         $optionsArray = is_array($processing['options'] ?? null) ? $processing['options'] : [];
 
         if ($type !== 'video' && $type !== 'audio') {
-            throw new RuntimeException('The upload has no media processing to run.');
+            throw new RuntimeException(Messages::get('media_nothing_to_run'));
         }
 
         $options = $type === 'video' ? Video::fromArray($optionsArray) : Audio::fromArray($optionsArray);
@@ -421,18 +442,21 @@ class MediaProcessor
         }
 
         $transactions = Resolve::make(Transactions::class);
+        $dispatch = $this->dispatchesEvents($finished);
 
         if ($stored !== null) {
             // Processing during a caller's transaction: its rollback restores the original row.
             $transactions->afterRollback($connection, fn () => Storage::disk($disk)->delete($stored['path']));
         }
 
-        $transactions->afterCommit($connection, function () use ($obsolete, $finished) {
+        $transactions->afterCommit($connection, function () use ($obsolete, $finished, $dispatch) {
             foreach ($obsolete as $path) {
                 Storage::disk($finished->disk)->delete($path);
             }
 
-            Event::dispatch(new UploadProcessed($finished));
+            if ($dispatch) {
+                Event::dispatch(new UploadProcessed($finished));
+            }
         });
     }
 
@@ -454,11 +478,11 @@ class MediaProcessor
         $codec = $options['codec'] ?? ($format === 'webm' ? 'vp9' : 'h264');
 
         if (! in_array($codec, Video::CONTAINERS[$format], true)) {
-            throw new InvalidArgumentException('The '.$format.' format does not support the '.$codec.' codec.');
+            throw new InvalidArgumentException(Messages::get('video_format_codec', ['format' => $format, 'codec' => $codec]));
         }
 
         if ($options['crf'] !== null && $options['crf'] > Video::MAX_CRF[$codec]) {
-            throw new InvalidArgumentException('The '.$codec.' codec accepts a CRF between 0 and '.Video::MAX_CRF[$codec].'.');
+            throw new InvalidArgumentException(Messages::get('video_codec_crf', ['codec' => $codec, 'max' => Video::MAX_CRF[$codec]]));
         }
 
         $encoder = $this->videoEncoder($codec);
@@ -521,11 +545,11 @@ class MediaProcessor
         $format = $options['format'] ?? self::AUDIO_EXTENSIONS[strtolower($extension)] ?? null;
 
         if ($format === null) {
-            throw new InvalidArgumentException('Audio with the ['.$extension.'] extension needs a target format; call convert().');
+            throw new InvalidArgumentException(Messages::get('audio_needs_format', ['extension' => $extension]));
         }
 
         if ($options['bitrate'] !== null && in_array($format, ['wav', 'flac'], true)) {
-            throw new InvalidArgumentException('The '.$format.' format is lossless and takes no bitrate.');
+            throw new InvalidArgumentException(Messages::get('audio_lossless_bitrate', ['format' => $format]));
         }
 
         [$encoder, $muxer] = self::AUDIO_FORMATS[$format];
@@ -578,7 +602,7 @@ class MediaProcessor
         } catch (ProcessingUnavailableException $e) {
             throw $e;
         } catch (RuntimeException $e) {
-            throw new InvalidArgumentException('The file is not a readable media file: '.$e->getMessage(), 0, $e);
+            throw new InvalidArgumentException(Messages::get('media_unreadable', ['error' => $e->getMessage()]), 0, $e);
         }
     }
 
@@ -673,11 +697,11 @@ class MediaProcessor
             $height = $stream['height'] ?? null;
 
             if (! is_int($width) || ! is_int($height) || $width < 1 || $height < 1) {
-                throw new InvalidArgumentException('The video frame size cannot be read.');
+                throw new InvalidArgumentException(Messages::get('video_frame_size_unreadable'));
             }
 
             if ($width * $height > $max) {
-                throw new InvalidArgumentException('The video frames have more than '.$max.' pixels.');
+                throw new InvalidArgumentException(Messages::get('video_frames_too_large', ['max' => $max]));
             }
         }
     }
@@ -703,7 +727,7 @@ class MediaProcessor
         }
 
         if (! is_resource($stream)) {
-            throw new RuntimeException('The original file is missing from the disk.');
+            throw new RuntimeException(Messages::get('media_original_missing'));
         }
 
         $path = $this->temporary();
@@ -712,7 +736,7 @@ class MediaProcessor
         if ($target === false) {
             fclose($stream);
 
-            throw new RuntimeException('Unable to write a temporary media file.');
+            throw new RuntimeException(Messages::get('media_temporary_write'));
         }
 
         stream_copy_to_stream($stream, $target);
@@ -735,7 +759,7 @@ class MediaProcessor
         $filesystem = Storage::disk($upload->disk);
 
         if (! $filesystem instanceof FilesystemAdapter) {
-            throw new RuntimeException('The ['.$upload->disk.'] disk cannot store files.');
+            throw new RuntimeException(Messages::get('media_disk', ['disk' => $upload->disk]));
         }
 
         $stored = $filesystem->putFileAs(
@@ -746,7 +770,7 @@ class MediaProcessor
         );
 
         if (! is_string($stored)) {
-            throw new RuntimeException('Unable to store the processed file.');
+            throw new RuntimeException(Messages::get('media_store_failed'));
         }
 
         return [
@@ -760,7 +784,7 @@ class MediaProcessor
     private function assertWritten(string $path): void
     {
         if (! $this->written($path)) {
-            throw new RuntimeException('FFmpeg wrote no output.');
+            throw new RuntimeException(Messages::get('media_no_output'));
         }
     }
 
@@ -801,7 +825,7 @@ class MediaProcessor
         $path = tempnam(sys_get_temp_dir(), 'pharaonic-media-');
 
         if ($path === false) {
-            throw new RuntimeException('Unable to create a temporary media file.');
+            throw new RuntimeException(Messages::get('media_temporary'));
         }
 
         return $path;

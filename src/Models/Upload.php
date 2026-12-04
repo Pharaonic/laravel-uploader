@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -88,6 +90,19 @@ class Upload extends Model
         'processing' => 'array',
         'metadata' => 'array',
     ];
+
+    /**
+     * Delete the upload with its thumbnail and original records in one transaction.
+     * The files are deleted once the outermost transaction commits.
+     *
+     * @return bool|null
+     */
+    public function delete()
+    {
+        $deleted = $this->getConnection()->transaction(fn () => parent::delete());
+
+        return is_bool($deleted) ? $deleted : null;
+    }
 
     /**
      * Get readable size.

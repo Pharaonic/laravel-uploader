@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Concerns;
 
 use Illuminate\Support\Facades\Config;
 use LogicException;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 
 trait HasVisibility
 {
@@ -17,7 +20,7 @@ trait HasVisibility
     public function visibility(string $visibility)
     {
         if (Config::get('filesystems.disks.'.$this->disk.'.driver') === 'local') {
-            throw new LogicException('Visibility is only available for S3.');
+            throw new LogicException(Messages::get('visibility_local'));
         }
 
         $this->visibility = $visibility;

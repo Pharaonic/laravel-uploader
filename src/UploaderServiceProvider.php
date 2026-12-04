@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader;
 
 use Composer\InstalledVersions;
@@ -29,7 +31,10 @@ class UploaderServiceProvider extends ServiceProvider
         // Deprecated 4.x key, kept in sync for code that still reads it.
         Config::set('Pharaonic.uploader', Config::get('pharaonic.uploader'));
 
+        // The facade, the helpers and dependency injection share one instance.
         $this->app->singleton('pharaonic.uploader', fn () => new Classes\Uploader);
+        $this->app->alias('pharaonic.uploader', Classes\Uploader::class);
+        $this->app->singleton(Support\Events::class);
         $this->app->singleton(Support\Transactions::class);
         $this->app->singleton(Processing\Ffmpeg::class);
     }
@@ -54,6 +59,7 @@ class UploaderServiceProvider extends ServiceProvider
         Event::listen(TransactionRolledBack::class, fn (TransactionRolledBack $event) => Support\Resolve::make(Support\Transactions::class)->rolledBack($event));
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'uploader');
         $this->loadRoutesFrom(__DIR__.'/../routes/uploader.php');
 
         if ($this->app->runningInConsole()) {
@@ -64,6 +70,10 @@ class UploaderServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../database/migrations' => $this->app->databasePath('migrations'),
             ], ['pharaonic', 'laravel-uploader', 'pharaonic-migrations', 'uploader-migrations']);
+
+            $this->publishes([
+                __DIR__.'/../resources/lang' => $this->app->resourcePath('lang/vendor/uploader'),
+            ], ['pharaonic', 'laravel-uploader', 'pharaonic-translations', 'uploader-translations']);
 
             $this->commands([Console\ProcessUploadsCommand::class]);
         }

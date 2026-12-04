@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Pharaonic\Laravel\Uploader\Support\Disposition;
 
 test('it picks the disposition type', function (string $mime, string $type) {
