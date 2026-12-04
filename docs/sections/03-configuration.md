@@ -5,6 +5,7 @@ Publish the file with `php artisan vendor:publish --tag=uploader-config` and edi
 ```php title="config/pharaonic/uploader.php"
 return [
     'disk' => env('FILESYSTEM_DISK', env('FILESYSTEM_DRIVER', 'local')),
+    'events' => true,
     'path' => '/',
     'expire' => 30,
     'visibility' => 'private',
@@ -33,6 +34,7 @@ return [
 | Option | Default | Description |
 | --- | --- | --- |
 | `disk` | `FILESYSTEM_DISK`, then `FILESYSTEM_DRIVER`, then `local` | Disk used when an upload has no `disk` option. |
+| `events` | `true` | Dispatch the package's events (`UploadProcessed`, `UploadProcessingFailed`). |
 | `path` | `/` | Base directory for every upload on the disk. |
 | `expire` | `30` | Lifetime of temporary URLs, in minutes. |
 | `visibility` | `private` | Visibility of new files on disks that are not local (S3). |
@@ -47,6 +49,8 @@ return [
 | `processing.sync` | `false` | Process video and audio during the upload instead of on the queue. |
 | `processing.connection` / `processing.queue` | `null` | Queue connection and name of the `ProcessUpload` job; `null` uses the defaults. |
 | `processing.tries` / `processing.backoff` / `processing.timeout` | `3` / `60` / `3600` | Attempts, seconds between them, and seconds one attempt may run. |
+
+Options are read from the configuration on every call, so a value changed at runtime (per tenant, for example) applies to the next upload.
 
 ### Where files are stored
 
