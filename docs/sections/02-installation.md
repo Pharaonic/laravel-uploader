@@ -4,7 +4,7 @@ Install the package with Composer. Laravel discovers the service provider automa
 
 ### Requirements
 
-- PHP 8.3, 8.4 or 8.5
+- PHP 8.3, 8.4, 8.5 or 8.6
 - Laravel 13.0 or newer within 13.x
 - `pharaonic/laravel-readable` 13.x and `intervention/image` 4.x (installed automatically)
 - The GD or Imagick extension, only for thumbnails and image processing (GD by default)
