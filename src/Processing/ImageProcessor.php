@@ -40,11 +40,15 @@ class ImageProcessor
 {
     /**
      * Raster types the processor reads, with their format.
+     *
+     * PHP 8.6's fileinfo reports an animated PNG as image/apng; earlier releases
+     * report image/png. Both are PNG files.
      */
     public const RASTER = [
         'image/jpeg' => 'jpg',
         'image/pjpeg' => 'jpg',
         'image/png' => 'png',
+        'image/apng' => 'png',
         'image/gif' => 'gif',
         'image/webp' => 'webp',
         'image/bmp' => 'bmp',
