@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - In an application's tests that use `RefreshDatabase`, the package's after-commit work (`UploadProcessed`, `UploadProcessingFailed`, the `ProcessUpload` job and file deletions) waited for the transaction it opens around each test, which never commits, so `Event::fake()` and `Storage::fake()` never saw it. Levels opened without Laravel's transaction events no longer count: the work runs as if that transaction were not there.
+- The AI Ready docs say Boost 2 installs the guideline and the `uploader-development` skill. A test renders the Boost guideline through Blade and checks its code comes out as written.
 
 ## 13.4.0 - 2026-12-04
 
