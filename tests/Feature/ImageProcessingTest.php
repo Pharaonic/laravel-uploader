@@ -316,6 +316,17 @@ test('a real apng is stored unchanged', function () {
     $this->assertSame($apng, Storage::disk('local')->get($upload->path));
 });
 
+test('an apng type is read as a png, as php 8.6 reports animated pngs', function () {
+    $this->requiresGd();
+
+    $png = (string) file_get_contents((string) $this->image('photo.png', 20, 10)->getRealPath());
+    $path = $this->temporaryFile('animation.png', substr($png, 0, 33).pngChunk('acTL', pack('NN', 2, 0)).substr($png, 33));
+    $processor = new \Pharaonic\Laravel\Uploader\Processing\ImageProcessor;
+
+    expect($processor->readable('image/apng'))->toBe($processor->readable('image/png'))
+        ->and($processor->animated($path, 'image/apng'))->toBeTrue();
+});
+
 test('webp animation is read from its chunks', function () {
     $processor = new \Pharaonic\Laravel\Uploader\Processing\ImageProcessor;
     $chunk = fn (string $type, string $data) => $type.pack('V', strlen($data)).$data.(strlen($data) % 2 ? "\0" : '');
