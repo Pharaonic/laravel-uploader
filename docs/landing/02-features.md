@@ -31,5 +31,5 @@ items:
     text: Files are deleted only once their deletion commits, and an upload that rolls back leaves no file behind.
   - icon: bot
     title: AI Ready
-    text: "Ships a Laravel Boost guideline and an `uploader-development` skill, so `php artisan boost:install` teaches Claude Code, Cursor, Codex or Copilot the whole API."
+    text: "Ships a Laravel Boost guideline, installed by `php artisan boost:install`, so Claude Code, Cursor, Codex or Copilot know the package; the `uploader-development` skill is a Boost 2 addition."
 ---

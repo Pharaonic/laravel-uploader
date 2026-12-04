@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - In an application's tests that use `RefreshDatabase`, the package's after-commit work (`UploadProcessed`, `UploadProcessingFailed`, the `ProcessUpload` job and file deletions) waited for the transaction it opens around each test, which never commits, so `Event::fake()` and `Storage::fake()` never saw it. Levels opened without Laravel's transaction events no longer count: the work runs as if that transaction were not there.
+- The Boost guideline and the AI Ready docs said `php artisan boost:install` adds the `uploader-development` skill on Laravel 10. Boost 1 (1.8, Laravel 10.49 and later) installs the guideline only; the skill is a Boost 2 addition, which needs Laravel 11.45.3 or later. A test renders the guideline through Blade and checks its code comes out as written.
 
 ## 10.3.0 - 2026-12-04
 
