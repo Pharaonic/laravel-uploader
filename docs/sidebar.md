@@ -1,7 +1,6 @@
 - Getting Started
   - [Overview](#overview)
   - [Installation](#installation)
-  - [Upgrading](#upgrading)
   - [Configuration](#configuration)
 - Usage
   - [Basic Usage](#basic-usage)
@@ -19,3 +18,5 @@
   - [Troubleshooting](#troubleshooting)
 - Community
   - [Contributors](#contributors)
+- Upgrades
+  - [Upgrade Guide](#upgrade-guide)

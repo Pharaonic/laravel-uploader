@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Support;
 
 use Illuminate\Container\Container;
@@ -25,7 +27,7 @@ final class Resolve
         $instance = Container::getInstance()->make($class);
 
         if (! $instance instanceof $class) {
-            throw new RuntimeException('The container did not resolve ['.$class.'].');
+            throw new RuntimeException(Messages::get('container', ['class' => $class]));
         }
 
         return $instance;
