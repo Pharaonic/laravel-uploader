@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## 10.3.1 - Unreleased
+## 10.3.1 - 2026-12-04
 
 ### Fixed
 
