@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Pharaonic\Laravel\Uploader\Facades\Uploader;
 
 test('a config file published by 4.x still applies', function () {

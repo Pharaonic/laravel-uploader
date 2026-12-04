@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Pharaonic\Laravel\Uploader\Processing;
 
 use InvalidArgumentException;
+use Pharaonic\Laravel\Uploader\Support\Messages;
 
 /**
  * Audio processing options, run by FFmpeg after the original is stored.
@@ -86,7 +89,7 @@ final class Audio
         $format = strtolower($format);
 
         if (! in_array($format, self::FORMATS, true)) {
-            throw new InvalidArgumentException('Unsupported audio format ['.$format.']; use one of: '.implode(', ', self::FORMATS).'.');
+            throw new InvalidArgumentException(Messages::get('audio_format', ['format' => $format, 'formats' => implode(', ', self::FORMATS)]));
         }
 
         $clone = clone $this;
@@ -103,7 +106,7 @@ final class Audio
     public function bitrate(int $kilobits): self
     {
         if ($kilobits < 8 || $kilobits > 512) {
-            throw new InvalidArgumentException('The audio bitrate must be between 8 and 512 kbit/s.');
+            throw new InvalidArgumentException(Messages::get('audio_bitrate'));
         }
 
         $clone = clone $this;
@@ -120,7 +123,7 @@ final class Audio
     public function sampleRate(int $hertz): self
     {
         if (! in_array($hertz, self::SAMPLE_RATES, true)) {
-            throw new InvalidArgumentException('Unsupported sample rate ['.$hertz.']; use one of: '.implode(', ', self::SAMPLE_RATES).'.');
+            throw new InvalidArgumentException(Messages::get('audio_sample_rate', ['rate' => $hertz, 'rates' => implode(', ', self::SAMPLE_RATES)]));
         }
 
         $clone = clone $this;
@@ -137,7 +140,7 @@ final class Audio
     public function channels(int $channels): self
     {
         if ($channels < 1 || $channels > 8) {
-            throw new InvalidArgumentException('The channel count must be between 1 and 8.');
+            throw new InvalidArgumentException(Messages::get('audio_channels'));
         }
 
         $clone = clone $this;
@@ -184,15 +187,15 @@ final class Audio
     public function validate(): self
     {
         if ($this->bitrate !== null && in_array($this->format, ['wav', 'flac'], true)) {
-            throw new InvalidArgumentException('The '.$this->format.' format is lossless and takes no bitrate.');
+            throw new InvalidArgumentException(Messages::get('audio_lossless_bitrate', ['format' => (string) $this->format]));
         }
 
         if ($this->format === 'mp3' && $this->channels !== null && $this->channels > 2) {
-            throw new InvalidArgumentException('The mp3 format takes at most 2 channels.');
+            throw new InvalidArgumentException(Messages::get('audio_mp3_channels'));
         }
 
         if ($this->format === 'opus' && $this->sampleRate !== null && ! in_array($this->sampleRate, [8000, 12000, 16000, 24000, 48000], true)) {
-            throw new InvalidArgumentException('The opus format takes a sample rate of 8000, 12000, 16000, 24000 or 48000 Hz.');
+            throw new InvalidArgumentException(Messages::get('audio_opus_rate'));
         }
 
         return $this;
