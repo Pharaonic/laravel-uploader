@@ -40,7 +40,13 @@ Publish the configuration file to `config/pharaonic/uploader.php` when you need 
 php artisan vendor:publish --tag=uploader-config
 ```
 
-The `pharaonic` and `laravel-uploader` tags publish both the configuration and the migration.
+To change the messages (English and Arabic are included), publish the translations to the application's `lang/vendor/uploader` directory (`resources/lang/vendor/uploader` when the application keeps its translations there):
+
+```bash title="Terminal" no-line-numbers
+php artisan vendor:publish --tag=uploader-translations
+```
+
+The `pharaonic` and `laravel-uploader` tags publish the configuration, the migrations and the translations.
 
 :::success Installation Complete
 You're all set! Try `upload($request->file('document'))->url` in a controller.
