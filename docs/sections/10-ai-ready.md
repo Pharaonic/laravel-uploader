@@ -10,11 +10,13 @@ With Laravel Boost in your application, run:
 php artisan boost:install
 ```
 
-Boost finds the package's guideline and skill in `vendor/` and adds them for the agents you choose. After updating the package, refresh them with:
+Boost finds the package's guideline and skill in `vendor/` and lists Laravel Uploader among the packages to add; choose it and the agents you use. After updating the package, refresh them with:
 
 ```bash title="Terminal" no-line-numbers
 php artisan boost:update
 ```
+
+Requirements: Laravel 11.45.3 or later. Boost 2 (PHP 8.2+) installs the guideline and the skill; Boost 1 installs the guideline only. Earlier Laravel 11 releases have no Boost.
 
 ### What the Agent Learns
 
