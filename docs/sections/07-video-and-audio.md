@@ -143,6 +143,31 @@ public function handle(UploadProcessed $event): void
 
 Both events wait for the outermost database transaction to commit, also inside your own transaction, and are not dispatched when it rolls back.
 
+#### Tests with RefreshDatabase
+
+`RefreshDatabase` runs each test inside a transaction that it opens without Laravel's transaction events and never commits. The package does not count it: in a test, the events, the `ProcessUpload` job and file deletions happen right after work done outside the test's own transactions, and when the test's outermost `DB::transaction()` commits otherwise, so `Event::assertDispatched()` and `Storage::assertMissing()` see them.
+
+```php title="tests/Feature/AttachmentTest.php"
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+class AttachmentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_deleted_upload_loses_its_file(): void
+    {
+        Storage::fake('local');
+
+        $upload = upload(UploadedFile::fake()->create('notes.txt', 10));
+        $upload->delete();
+
+        Storage::disk('local')->assertMissing($upload->path);
+    }
+}
+```
+
 #### Turning events off
 
 Set the `events` option to `false` to dispatch none. To suppress them for one piece of work, wrap it in `Uploader::withoutEvents()`, which returns the callback's result:
