@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Pharaonic\Laravel\Uploader\Tests\LegacyConfigTestCase;
 use Pharaonic\Laravel\Uploader\Tests\TestCase;
 
